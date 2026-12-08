@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hamat Althughur</title>
+<style>
+@font-face{font-family:Cairo;src:url(fonts/cairo-arabic.woff2) format('woff2');font-weight:200 1000;unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC}
+@font-face{font-family:Cairo;src:url(fonts/cairo-latin.woff2) format('woff2');font-weight:200 1000;unicode-range:U+0000-00FF,U+2000-206F,U+20AC,U+2122,U+2212}
+:root{--g0:#03170E;--g1:#062A19;--g2:#0B3D25;--g3:#13553A;--gold:#E8C25A;--gold2:#F7E09A;--gold3:#B8892A;--ink:#0D2418;--paper:#F6F8F4;--mut:#6E7F75;--red:#D9534F}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:relative;width:1080px;height:1920px;overflow:hidden;font-family:Cairo,sans-serif;flex:none;color:#fff;background:var(--g1)}
+#bg{position:absolute;inset:0;background:radial-gradient(ellipse 90% 60% at 50% 38%,#145a39 0%,#0a3a23 40%,#04200f 75%,#020f08 100%)}
+.a{position:absolute;left:540px;top:960px;transform:translate(-50%,-50%);will-change:transform,opacity,filter}
+.full{position:absolute;inset:0}
+svg{overflow:visible}
+.beam{position:absolute;top:-200px;width:420px;height:1700px;left:330px;transform-origin:50% 0;background:linear-gradient(180deg,rgba(255,240,190,.22),rgba(255,240,190,.06) 55%,rgba(255,240,190,0));clip-path:polygon(44% 0,56% 0,100% 100%,0 100%);filter:blur(10px);mix-blend-mode:screen}
+#grain{position:absolute;inset:0;opacity:.06;mix-blend-mode:overlay;pointer-events:none}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(0,0,0,0) 50%,rgba(0,0,0,.55) 100%);pointer-events:none}
+.goldT{background:linear-gradient(180deg,#FFF3C4 0%,#F0CF6B 45%,#B98A26 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.w{display:inline-block;will-change:transform,opacity,filter}
+
+/* header */
+#hdr{width:960px;height:132px;border-radius:30px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));border:1.5px solid rgba(232,194,90,.35);display:flex;align-items:center;justify-content:space-between;padding:0 40px;box-sizing:border-box;backdrop-filter:blur(6px)}
+#hdr .t b{display:block;font-size:30px;font-weight:800;line-height:1.2}
+#hdr .t span{display:block;font-size:20px;color:#CFE2D6;line-height:1.35}
+#hdr .t i{font-style:normal;font-size:19px;color:var(--gold);font-weight:700}
+#hdr .moe{direction:ltr;text-align:left;line-height:1.15}
+#hdr .moe b{font-size:30px;font-weight:800}#hdr .moe small{display:block;font-size:16px;color:#CFE2D6;letter-spacing:.5px}
+.pill{display:inline-flex;align-items:center;gap:12px;background:linear-gradient(180deg,rgba(232,194,90,.22),rgba(232,194,90,.08));border:1.5px solid rgba(232,194,90,.6);color:var(--gold2);font-weight:700;font-size:30px;padding:8px 30px 12px;border-radius:40px;white-space:nowrap}
+.ttl{font-weight:900;font-size:64px;line-height:1.15;white-space:nowrap;text-shadow:0 6px 30px rgba(0,0,0,.45)}
+
+/* steps bar */
+#steps{width:960px;border-radius:30px;background:rgba(0,0,0,.28);border:1.5px solid rgba(232,194,90,.35);padding:18px 26px;box-sizing:border-box;display:flex;flex-wrap:wrap;justify-content:center;gap:12px 14px}
+.st{font-size:26px;font-weight:700;color:#DDE9E1;padding:6px 20px 9px;border-radius:24px;border:1.5px solid transparent;white-space:nowrap;transition:none}
+.st.on{background:linear-gradient(180deg,#F7E09A,#D9AE45);color:#2A1E04;border-color:#FFF0B5;box-shadow:0 0 26px rgba(232,194,90,.55)}
+
+/* phone */
+#phone{position:relative;width:560px;height:1200px;border-radius:86px;padding:13px;box-sizing:border-box;background:linear-gradient(145deg,#FBE7A4,#C9962E 30%,#F6DC8C 55%,#9C7020 80%,#E9C25A);box-shadow:0 70px 140px rgba(0,0,0,.65),0 0 140px rgba(232,194,90,.28)}
+#phone:before{content:'';position:absolute;inset:6px;border-radius:80px;background:#050B08}
+#screen{position:absolute;inset:13px;border-radius:73px;overflow:hidden;background:var(--paper);color:var(--ink)}
+#island{position:absolute;top:18px;left:50%;width:150px;height:44px;margin-left:-75px;background:#000;border-radius:26px;z-index:9}
+.sbar{position:absolute;top:0;left:0;right:0;height:62px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 46px 6px;font-weight:700;font-size:20px;color:#fff;z-index:8}
+.apphd{position:absolute;top:0;left:0;right:0;height:176px;background:linear-gradient(160deg,#0E4A2E,#062716);padding:74px 26px 0;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:space-between;color:#fff;z-index:7}
+.apphd .bt{display:flex;gap:12px;align-items:center}
+.apphd .bt svg{width:58px;height:66px}
+.apphd .bt b{display:block;font-size:25px;font-weight:800;line-height:1.2}
+.apphd .bt span{display:block;font-size:16px;color:#BFD6C8}
+.apphd .cta{font-size:16px;font-weight:700;color:#0D2418;background:var(--gold);padding:6px 14px 8px;border-radius:14px;margin-top:10px}
+.body{position:absolute;top:176px;left:0;right:0;bottom:96px;overflow:hidden}
+.scrn{position:absolute;inset:0;padding:18px 20px;box-sizing:border-box}
+.nav{position:absolute;bottom:0;left:0;right:0;height:96px;background:#fff;border-top:1px solid #E4EAE6;display:flex;justify-content:space-around;align-items:center;padding-bottom:14px;z-index:7}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:14px;font-weight:700;color:#93A39A}
+.nav div i{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.nav div.on{color:var(--g2)}.nav div.on i{background:var(--g2)}
+.crd{background:#fff;border-radius:26px;box-shadow:0 6px 20px rgba(13,36,24,.08);padding:26px 22px;margin-bottom:20px}
+.crd h5{margin:0 0 18px;font-size:28px;font-weight:800;text-align:center}
+.seg{position:relative;display:flex;background:#EEF3EF;border-radius:16px;padding:5px;height:68px;box-sizing:border-box}
+.seg div{flex:1;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#5D6E64;position:relative;z-index:2;gap:6px}
+.seg .knob{position:absolute;top:5px;bottom:5px;width:calc(50% - 5px);border-radius:12px;background:linear-gradient(180deg,#17603E,#0B3D25);z-index:1;box-shadow:0 6px 14px rgba(11,61,37,.35)}
+.note{margin:18px 0 0;background:#FFF6DA;border:1px solid #F1DB96;border-radius:14px;padding:12px 14px;font-size:20px;font-weight:700;color:#6B5212;text-align:center}
+.lbl{font-size:18px;color:var(--mut);font-weight:700;margin:20px 4px 10px}
+.inp{height:74px;border-radius:16px;border:2px solid #DCE5DF;display:flex;align-items:center;padding:0 18px;font-size:31px;font-weight:800;letter-spacing:2px;direction:ltr;justify-content:flex-end;color:var(--ink);background:#FAFCFA}
+.inp .ph{color:#B7C4BC;letter-spacing:3px}
+.inp .car{width:3px;height:32px;background:var(--g2);margin-left:3px}
+.btn{position:relative;margin-top:20px;height:76px;border-radius:20px;background:linear-gradient(180deg,#15603D,#0A3A22);color:#fff;font-size:22px;font-weight:800;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.btn .sp{position:absolute;width:30px;height:30px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;box-sizing:border-box;opacity:0}
+.ok{border-radius:26px;background:linear-gradient(160deg,#0F4A2E,#062716);color:#fff;padding:30px 22px;text-align:center;box-shadow:0 14px 30px rgba(6,39,22,.35);border:1.5px solid rgba(232,194,90,.5)}
+.ok .ck{width:86px;height:86px;border-radius:50%;background:linear-gradient(180deg,#F7E09A,#D3A63C);margin:0 auto 10px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 30px rgba(232,194,90,.6)}
+.ok small{display:block;font-size:18px;color:#BFD6C8;font-weight:600}
+.ok b{display:block;font-size:34px;font-weight:900;margin:2px 0 10px}
+.ok .chip{display:inline-block;font-size:17px;font-weight:800;color:var(--gold2);border:1.5px solid rgba(232,194,90,.7);border-radius:20px;padding:4px 16px 6px}
+.news{background:linear-gradient(160deg,#0F4A2E,#0A3A22);color:#fff;border-radius:22px;padding:18px 20px;font-size:18px;line-height:1.55;margin-bottom:20px;border:1px solid rgba(232,194,90,.4)}
+.news b{display:block;color:var(--gold2);font-size:18px}
+.mtc{border-radius:26px;background:linear-gradient(160deg,#0F4A2E,#062716);color:#fff;padding:26px 22px;margin-bottom:20px;border:1.5px solid rgba(232,194,90,.45)}
+.mtc .r{display:flex;justify-content:space-between;align-items:center}
+.tag{font-size:15px;font-weight:800;background:var(--gold);color:#2A1E04;border-radius:12px;padding:3px 12px 5px}
+.gbtn{margin-top:16px;height:62px;border-radius:18px;background:linear-gradient(180deg,#F7E09A,#D3A63C);color:#2A1E04;font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 20px rgba(211,166,60,.4)}
+.stats{display:flex;gap:12px}
+.stats div{flex:1;border-radius:20px;padding:22px 6px;text-align:center;font-weight:700;font-size:15px}
+.stats b{display:block;font-size:48px;font-weight:900;line-height:1.1}
+.pitch{position:relative;height:700px;border-radius:24px;overflow:hidden;background:repeating-linear-gradient(180deg,#2E8B4E 0 64px,#287D45 64px 128px);box-shadow:inset 0 0 0 4px rgba(255,255,255,.75)}
+.pitch .ln{position:absolute;border:3px solid rgba(255,255,255,.75)}
+.pl{position:absolute;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%)}
+.pl i{width:58px;height:58px;border-radius:50%;background:linear-gradient(180deg,#FBE7A4,#D3A63C);color:#2A1E04;font-style:normal;font-weight:900;font-size:26px;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(0,0,0,.35);border:3px solid #fff}
+.pl.gk i{background:linear-gradient(180deg,#5AA9E6,#2A6DB0);color:#fff}
+.pl span{margin-top:4px;background:rgba(6,39,22,.85);color:#fff;font-size:14px;font-weight:800;padding:1px 10px 3px;border-radius:10px;white-space:nowrap}
+.row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:20px;padding:16px 14px;margin-bottom:12px;box-shadow:0 4px 12px rgba(13,36,24,.06);border:1.5px solid transparent}
+.row .n{width:44px;height:44px;border-radius:12px;background:var(--g2);color:#fff;font-weight:900;font-size:22px;display:flex;align-items:center;justify-content:center}
+.row .nm{flex:1}.row .nm b{display:block;font-size:19px;font-weight:800}.row .nm small{font-size:14px;color:var(--mut);font-weight:600}
+.row .bd{font-size:14px;font-weight:800;border-radius:10px;padding:3px 10px 5px}
+.row.sus{border-color:#E9A3A1;background:#FFF2F1}
+.vs{width:54px;height:54px;border-radius:50%;background:#fff;color:var(--g2);font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center}
+.tm{text-align:center}.tm b{display:block;font-size:27px;font-weight:900}.tm small{font-size:15px;color:#BFD6C8}
+.vb{display:flex;gap:10px;margin-top:14px}
+.vb div{flex:1;height:52px;border-radius:14px;border:2px solid rgba(255,255,255,.25);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;position:relative;overflow:hidden}
+.bar{height:10px;border-radius:6px;background:rgba(255,255,255,.15);margin-top:12px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.score{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.score .d{width:76px;height:88px;border-radius:18px;background:#06210F;border:2px solid rgba(232,194,90,.6);color:var(--gold2);font-size:54px;font-weight:900;display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.pen{margin-top:20px;background:#FFF6DA;border:1.5px solid #F1DB96;border-radius:18px;padding:18px 18px;display:flex;align-items:center;justify-content:space-between;color:#6B5212;font-weight:800;font-size:20px}
+.pen .pp{background:var(--g2);color:#fff;border-radius:12px;padding:4px 14px 6px;font-size:20px;direction:ltr}
+.win{border-radius:28px;background:linear-gradient(160deg,#FCE9A8,#E2B54C 60%,#C79531);color:#2A1E04;padding:40px 24px;text-align:center;box-shadow:0 14px 34px rgba(199,149,49,.45);margin-bottom:14px}
+.win b{display:block;font-size:30px;font-weight:900;line-height:1.35;margin:8px 0}.win small{font-size:20px;font-weight:700}
+.badge{border-radius:26px;background:linear-gradient(160deg,#0F4A2E,#062716);color:#fff;padding:34px 20px;text-align:center;border:1.5px solid rgba(232,194,90,.5)}
+.badge small{color:var(--gold2);font-weight:800;font-size:19px}.badge b{display:block;font-size:40px;font-weight:900}
+.bp{background:#fff;border-radius:22px;padding:20px 16px;margin-bottom:14px;box-shadow:0 4px 12px rgba(13,36,24,.06)}
+.bp .h{display:flex;align-items:center;gap:10px}.bp .h b{flex:1;font-size:19px;font-weight:800}.bp .h small{font-size:14px;color:var(--mut)}
+.bp .h .pc{font-weight:900;font-size:20px;color:var(--g2);direction:ltr}
+.bp .tr{height:10px;border-radius:6px;background:#EAF0EC;margin-top:10px;overflow:hidden}.bp .tr i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#D3A63C,#F7E09A)}
+.touch{width:76px;height:76px;border-radius:50%;background:rgba(255,255,255,.5);border:4px solid #fff;box-shadow:0 6px 20px rgba(0,0,0,.35);z-index:20}
+.ring{width:76px;height:76px;border-radius:50%;border:5px solid #FFE9A6;box-sizing:border-box;z-index:20}
+
+/* sections grid */
+.sc{width:450px;height:330px;border-radius:30px;padding:26px 28px;box-sizing:border-box;background:linear-gradient(165deg,rgba(25,95,60,.85),rgba(6,39,22,.92));border:1.5px solid rgba(232,194,90,.3);box-shadow:0 24px 50px rgba(0,0,0,.4);position:relative}
+.sc .no{position:absolute;top:24px;left:28px;font-weight:800;font-size:22px;color:rgba(232,194,90,.7)}
+.sc .ic{width:76px;height:76px;border-radius:22px;background:rgba(232,194,90,.14);border:1.5px solid rgba(232,194,90,.5);display:flex;align-items:center;justify-content:center}
+.sc b{display:block;font-size:36px;font-weight:900;margin:18px 0 6px;color:var(--gold2)}
+.sc p{margin:0;font-size:23px;line-height:1.5;color:#D7E6DC;font-weight:600}
+.sc.hi{background:linear-gradient(165deg,rgba(60,140,90,.95),rgba(10,60,35,.95));border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,194,90,.5),0 30px 70px rgba(0,0,0,.5),0 0 80px rgba(232,194,90,.35)}
+#navbar{width:960px;height:120px;border-radius:30px;background:#fff;display:flex;justify-content:space-around;align-items:center;position:relative;box-shadow:0 24px 50px rgba(0,0,0,.4)}
+#navbar div{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;font-size:20px;font-weight:800;color:#7C8C83;width:150px}
+#navbar div.on{color:#fff}
+#navbar #navKnob{position:absolute;top:12px;bottom:12px;width:146px;border-radius:22px;background:linear-gradient(180deg,#17603E,#0B3D25);z-index:1;box-shadow:0 8px 20px rgba(11,61,37,.4)}
+.bigbtn{width:900px;height:200px;border-radius:40px;display:flex;align-items:center;gap:34px;padding:0 50px;box-sizing:border-box;box-shadow:0 30px 70px rgba(0,0,0,.45)}
+.bigbtn .ic{width:110px;height:110px;border-radius:32px;display:flex;align-items:center;justify-content:center;flex:none}
+.bigbtn b{display:block;font-size:40px;white-space:nowrap;font-weight:900;line-height:1.25}.bigbtn small{display:block;font-size:24px;font-weight:700;opacity:.85}
+#outro{width:900px;height:1640px;border-radius:56px;border:3px solid rgba(232,194,90,.75);background:linear-gradient(180deg,rgba(13,70,42,.55),rgba(3,23,14,.75));box-shadow:0 0 0 12px rgba(232,194,90,.08),0 0 120px rgba(232,194,90,.25),inset 0 0 120px rgba(0,0,0,.4)}
+.cred{flex:1;border-radius:24px;border:1.5px solid rgba(232,194,90,.5);background:rgba(0,0,0,.25);padding:16px 10px;text-align:center}
+.cred small{display:block;font-size:22px;color:var(--gold2);font-weight:800}.cred b{display:block;font-size:25px;font-weight:800;line-height:1.35}
+#ui{position:fixed;left:0;right:0;bottom:12px;text-align:center;color:#aaa;font:14px sans-serif}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <div id="bg"></div>
+  <div id="beams"></div>
+  <svg class="full" width="1080" height="1920" viewBox="0 0 1080 1920" style="opacity:.10"><g fill="none" stroke="#E8C25A" stroke-width="3"><circle id="pc1" cx="540" cy="960" r="300"/><circle cx="540" cy="960" r="560" stroke-dasharray="10 18"/><line x1="0" y1="960" x2="1080" y2="960"/></g></svg>
+  <div id="parts"></div>
+  <svg class="full" width="1080" height="1920"><circle id="flashC" cx="540" cy="960" r="0" fill="#FFF3C4" opacity="0"/></svg>
+
+  <!-- persistent ministry header -->
+  <div id="hdrW" class="a" style="top:120px"><div id="hdr">
+    <div class="t"><b>وزارة التعليم</b><span>الإدارة العامة للتعليم بمحافظة جدة</span><span>مدرسة ابن البيطار الثانوية · <i>النشاط الرياضي</i></span></div>
+    <div class="moe"><b>وزارة التعليم</b><small>Ministry of Education</small></div>
+  </div></div>
+
+  <!-- intro -->
+  <div id="emb" class="a" style="top:720px;z-index:3"></div>
+  <div id="i1" class="a ttl goldT" style="top:330px;font-size:84px">منصة النشاط الرياضي</div>
+  <div id="i2" class="a" style="top:425px;font-size:40px;font-weight:700;color:#DCEBE2;white-space:nowrap">مدرسة ابن البيطار الثانوية</div>
+  <div id="i3" class="a" style="top:1090px"><div class="pill" style="font-size:36px;padding:6px 46px 12px">دوري</div></div>
+  <div id="i4" class="a" style="top:1190px;font-size:58px;font-weight:900;white-space:nowrap">بالغوا بالدفاع عن الوطن</div>
+  <div id="i5" class="a" style="top:1275px;display:flex;align-items:center;gap:22px;font-size:32px;color:#CFE2D6;font-weight:700"><i style="display:block;width:110px;height:2px;background:linear-gradient(90deg,transparent,#E8C25A)"></i>تحت شعار<i style="display:block;width:110px;height:2px;background:linear-gradient(270deg,transparent,#E8C25A)"></i></div>
+  <div id="i6" class="a goldT" style="top:1400px;font-size:150px;font-weight:1000;white-space:nowrap;line-height:1.2;filter:drop-shadow(0 0 30px rgba(232,194,90,.35))">حماة الثغور</div>
+  <div id="i7" class="a" style="top:1690px"><div style="border:1.5px solid rgba(232,194,90,.6);border-radius:28px;padding:16px 60px 20px;text-align:center;background:rgba(0,0,0,.25)"><div style="font-size:26px;color:var(--gold2);font-weight:800">النشاط الرياضي</div><div style="font-size:36px;font-weight:900">أ / ثامر هنيدي الوقداني</div></div></div>
+
+  <!-- scene titles -->
+  <div id="titles"></div>
+
+  <!-- phone -->
+  <div id="phoneW" class="a" style="top:1150px"><div id="phone"><div id="screen">
+    <div id="island"></div>
+    <div class="sbar"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="apphd"><div class="bt"><svg viewBox="0 0 300 340" class="mini"></svg><div><b id="ahT">منصة النشاط الرياضي</b><span id="ahS">ثانوية ابن البيطار · قسم النشاط</span></div></div><div class="cta" id="ahC">تسجيل الدخول</div></div>
+    <div class="body">
+      <!-- A: teacher login -->
+      <div class="scrn" id="sA">
+        <div class="crd"><h5>تسجيل الدخول برقم الهوية</h5>
+          <div class="seg"><div class="knob" id="kA"></div><div>🎓 طالب</div><div>👨‍🏫 دخول كمعلم</div></div>
+          <div class="note" id="nA">✨ أهلاً بك أستاذنا الكريم!</div>
+          <div class="lbl">رقم الهوية الوطنية للمعلم (10 أرقام)</div>
+          <div class="inp" id="inA"></div>
+          <div class="btn" id="bA">التحقق برقم الهوية والدخول كمعلم<div class="sp"></div></div>
+        </div>
+        <div class="ok" id="okA"><div class="ck"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2A1E04" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="ckp" d="M5 12.5l4.5 4.5L19 7.5" stroke-dasharray="24" stroke-dashoffset="24"/></svg></div><small>تم التحقق من كشف المعلمين المعتمد</small><b>أ / فؤاد عبدالله الغامدي</b><span class="chip">رائد فصل (ثاني ثانوي / 3)</span></div>
+      </div>
+      <!-- B: student login -->
+      <div class="scrn" id="sB"><div id="sBin">
+        <div class="news"><b>📰 النشرة اليومية للبطولة</b>انطلاق مواجهات دور الـ 32 بين 27 فصلاً وسط أجواء حماسية!</div>
+        <div class="crd"><h5>الدخول السريع للمنصة</h5>
+          <div class="seg"><div class="knob" id="kB"></div><div>🎓 دخول كطالب</div><div>👨‍🏫 معلم</div></div>
+          <div class="note" id="nB">✅ تم اختيار دخول كطالب — أدخل رقم الهوية للمتابعة</div>
+          <div class="lbl">رقم الهوية الوطنية</div>
+          <div class="inp" id="inB"></div>
+          <div class="btn" id="bB">التحقق والدخول كطالب<div class="sp"></div></div>
+        </div>
+        <div class="ok" id="okB"><div class="ck"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#2A1E04" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path class="ckp" d="M5 12.5l4.5 4.5L19 7.5" stroke-dasharray="24" stroke-dashoffset="24"/></svg></div><small>مرحباً بك في منصة البطولة</small><b>تركي الهلالي</b><span class="chip">الصف: ثالث ثانوي / 2</span></div>
+      </div></div>
+      <!-- C: class tool -->
+      <div class="scrn" id="sC">
+        <div class="mtc"><div class="r"><span style="font-size:17px;color:#BFD6C8;font-weight:700">⚡ مباراة الفصل القادمة</span><span class="tag">دور الـ 32</span></div>
+          <div class="r" style="margin-top:14px"><div class="tm"><b>ثالث ثانوي / 2</b><small>فصلك</small></div><div class="vs">VS</div><div class="tm"><b>ثاني ثانوي / 4</b><small>الخصم</small></div></div>
+          <div style="text-align:center;margin-top:10px;font-size:17px;color:#BFD6C8;font-weight:700">🗓️ الثلاثاء · 10:15 ص</div>
+          <div class="gbtn" id="gC">⚽ فتح كشف اللاعبين وتشكيلة الملعب</div></div>
+        <div class="crd" style="padding:16px"><div style="font-weight:800;font-size:19px;margin-bottom:12px">ملخص جاهزية الفصل</div>
+          <div class="stats"><div style="background:#EAF6EE;color:#1F6B41"><b id="c1">0</b>لاعب مسجل</div><div style="background:#FFF6DA;color:#8A6A14"><b id="c2">0</b>تشكيلة أساسية</div><div style="background:#FDECEB;color:#B23C38"><b id="c3">0</b>موقوف إدارياً</div></div></div>
+      </div>
+      <div class="scrn" id="sC2">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px"><b style="font-size:22px">🏟️ تشكيلة الملعب التفاعلية</b><span class="tag" style="background:var(--g2);color:#fff">ثالث ثانوي / 2</span></div>
+        <div class="pitch" id="pitch"><div class="ln" style="left:-3px;right:-3px;top:50%;height:0;border-width:3px 0 0"></div><div class="ln" style="left:50%;top:50%;width:150px;height:150px;border-radius:50%;transform:translate(-50%,-50%)"></div><div class="ln" style="left:22%;right:22%;top:-3px;height:90px"></div><div class="ln" style="left:22%;right:22%;bottom:-3px;height:90px"></div></div>
+        <div style="display:flex;gap:10px;margin-top:14px"><div class="gbtn" style="flex:1;margin:0;height:52px;font-size:17px">تشكيلة الملعب</div><div style="flex:1;height:52px;border-radius:18px;border:2px solid #DCE5DF;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px">كشف القائمة (12)</div></div>
+      </div>
+      <div class="scrn" id="sC3"><div id="roster"><div style="font-weight:900;font-size:22px;margin:0 4px 12px">📋 قائمة كشف الفصل (1 إلى 12)</div></div></div>
+      <!-- D: predictions -->
+      <div class="scrn" id="sD">
+        <div class="mtc"><div class="r"><span class="tag">دور الـ 16 · قمة اليوم</span><span style="font-size:16px;color:#BFD6C8;font-weight:700">🔥 صوّت لفريقك</span></div>
+          <div class="r" style="margin-top:14px"><div class="tm"><b>ثالث ثانوي / 2</b><small id="vpA">0% تصويت</small></div><div class="vs">VS</div><div class="tm"><b>ثاني ثانوي / 4</b><small id="vpB">0% تصويت</small></div></div>
+          <div class="vb"><div id="vbA">✅ صوّت لـ ثالث/2</div><div>صوّت لـ ثاني/4</div></div>
+          <div class="bar"><i id="barA" style="background:linear-gradient(90deg,#F7E09A,#D3A63C)"></i><i id="barB" style="background:#7FB394"></i></div>
+          <div style="text-align:center;margin-top:16px;font-size:17px;color:#BFD6C8;font-weight:700">توقّع النتيجة النهائية</div>
+          <div class="score"><div class="d" id="sdA">0</div><b style="font-size:40px;color:var(--gold)">-</b><div class="d" id="sdB">0</div></div></div>
+        <div class="pen" id="pen"><span>🎯 توقّع ركلات الترجيح عند التعادل<br><small style="font-weight:700">فوز ثالث ثانوي / 2</small></span><span class="pp">4 - 3</span></div>
+      </div>
+      <div class="scrn" id="sD2">
+        <div class="win" id="win"><div style="font-size:44px">🏆</div><b>مبروك! أنت أول من توقّع النتيجة الصحيحة</b><small>النهائية 2 - 2 · ترجيح 4 - 3</small></div>
+        <div class="badge" id="bdg"><small>🏅 الشارة اليومية · نجم التوقّع</small><b>تركي الهلالي</b><span style="font-size:15px;color:#BFD6C8">ثالث ثانوي / 2 · أول من توقّع النتيجة كاملة</span></div>
+      </div>
+      <div class="scrn" id="sD3">
+        <div class="mtc" style="text-align:center;padding:16px"><small style="color:var(--gold2);font-weight:800;font-size:15px">⭐ بعد نهاية كل مباراة</small><div style="font-weight:900;font-size:21px">اختيار أفضل 3 لاعبين والتصويت لأفضل لاعب</div></div>
+        <div id="bps"></div>
+      </div>
+    </div>
+    <div class="nav"><div class="on" id="nv0"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6"><path d="M4 11l8-7 8 7v9H4z"/></svg></i>الرئيسية</div><div><i>⚽</i>المباريات</div><div><i>🏆</i>الشجرة</div><div><i>🏫</i>الفصول</div><div><i>📊</i>الإحصائيات</div></div>
+    <div id="pdim" class="full" style="background:#000;opacity:0;z-index:15"></div>
+    <div id="touch" class="a touch" style="opacity:0"></div><div id="tring" class="a ring" style="opacity:0"></div>
+  </div></div></div>
+  <div id="conf"></div>
+
+  <!-- sections -->
+  <div id="secs"></div>
+  <div id="navW" class="a" style="top:1650px"><div id="navbar"><div id="navKnob"></div></div></div>
+
+  <!-- contact -->
+  <div id="cb1" class="a" style="top:820px"><div class="bigbtn" style="background:linear-gradient(160deg,#FCE9A8,#E2B54C 60%,#C79531);color:#2A1E04"><div class="ic" style="background:rgba(42,30,4,.12)"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#2A1E04" stroke-width="2.4" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1"/><path d="M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/></svg></div><div><b>مشاركة رابط المنصة</b><small>أرسل الرابط لزملائك وفصلك بضغطة واحدة</small></div></div></div>
+  <div id="cb2" class="a" style="top:1080px"><div class="bigbtn" style="background:linear-gradient(160deg,#2FBF6A,#168C49);color:#fff"><div class="ic" style="background:rgba(255,255,255,.18)"><svg width="62" height="62" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"><path d="M4 20l1.4-4.2A8 8 0 1 1 8.4 19z"/><path d="M9 9.5c.3 2.5 2.5 4.7 5 5l1.3-1.3 1.9.8c-.2 1.3-1.3 2-2.6 1.8-3.4-.5-6-3.1-6.5-6.5C8 8 8.7 7 10 6.8l.8 1.9z" fill="#fff" stroke="none"/></svg></div><div><b>التواصل والشكاوى عبر الواتساب</b><small>دعم مباشر وسريع من اللجنة المنظمة</small></div></div></div>
+  <div id="cta" class="a goldT" style="top:1330px;font-size:46px;font-weight:900;white-space:nowrap">🏆 ادخل الآن برقم هويتك… وتابع فصلك نحو الكأس!</div>
+  <div id="touch2" class="a touch" style="opacity:0"></div><div id="ring2" class="a ring" style="opacity:0"></div>
+
+  <!-- outro -->
+  <div id="outW" class="a"><div id="outro"></div></div>
+  <div id="o1" class="a" style="top:330px;text-align:center"><div style="font-size:56px;font-weight:900">وزارة التعليم</div><div style="font-size:24px;color:#CFE2D6;letter-spacing:1px">Ministry of Education</div></div>
+  <div id="o2" class="a goldT" style="top:470px;font-size:66px;font-weight:900;white-space:nowrap">مدرسة ابن البيطار الثانوية</div>
+  <div id="o3" class="a" style="top:1340px"><div style="white-space:nowrap;border:2px solid rgba(232,194,90,.75);border-radius:30px;padding:22px 50px 28px;text-align:center;background:rgba(0,0,0,.3);font-size:50px;font-weight:900;line-height:1.4"><span class="goldT">ادخل الآن برقم هويتك…</span><br>وتابع فصلك نحو الكأس!</div></div>
+  <div id="o4" class="a" style="top:1620px;width:820px;display:flex;gap:16px">
+    <div class="cred"><small>النشاط الرياضي</small><b>أ / ثامر هنيدي الوقداني</b></div>
+    <div class="cred"><small>إعداد وتصميم</small><b>تركي وليد الهلالي</b></div>
+    <div class="cred"><small>مدير المدرسة</small><b>الأستاذ خالد عبدالله الغامدي</b></div>
+  </div>
+
+  <svg id="grain" width="1080" height="1920"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+  <div id="vig"></div>
+  <div id="steps0" class="a" style="top:1835px"><div id="steps"></div></div>
+</div></div>
+<div id="ui"></div>
+
+<script>
+const T_END = 60;
+window.T_END = T_END;
+const $ = id => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const E = {
+  lin: t => t,
+  inOut: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  out: t => 1 - Math.pow(1 - t, 3),
+  in: t => t * t * t,
+  outExpo: t => t >= 1 ? 1 : 1 - Math.pow(2, -10 * t),
+  inExpo: t => t <= 0 ? 0 : Math.pow(2, 10 * t - 10),
+  inOutExpo: t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2,
+  outBack: t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); },
+  spring: t => t >= 1 ? 1 : 1 - Math.exp(-6 * t) * Math.cos(10 * t),
+};
+const P = (t, a, b, e = E.inOut) => e(clamp((t - a) / (b - a)));
+let seed = 21;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function S(el, o = {}) {
+  const op = o.o ?? 1;
+  if (op <= 0.002) { el.style.visibility = 'hidden'; return; }
+  el.style.visibility = 'visible';
+  el.style.opacity = op;
+  el.style.transform = `translate(-50%,-50%) translate(${o.x || 0}px,${o.y || 0}px) rotate(${o.r || 0}deg) scale(${o.sx ?? o.s ?? 1},${o.sy ?? o.s ?? 1})`;
+  el.style.filter = o.blur > 0.05 ? `blur(${o.blur}px)` : 'none';
+}
+const hide = el => el.style.visibility = 'hidden';
+const vis = (el, on) => el.style.display = on ? '' : 'none';
+// enter/exit helper: returns {k, out} for a window
+const win = (t, a, b, din = .6, dout = .45) => ({ k: P(t, a, a + din, E.outExpo), out: P(t, b, b + dout, E.in), on: t > a - .01 && t < b + dout });
+function popIn(el, t, a, b, opt = {}) {
+  const w = win(t, a, b, opt.din || .55);
+  if (!w.on) { hide(el); return w; }
+  const kb = P(t, a, a + (opt.din || .55), E.outBack);
+  S(el, { x: opt.x || 0, y: (opt.y || 0) + (1 - w.k) * (opt.dy ?? 50) - w.out * 40, s: lerp(opt.s0 ?? .85, 1, kb) * (opt.s || 1), o: w.k * (1 - w.out), blur: (1 - w.k) * 10 + w.out * 10 });
+  return w;
+}
+function splitWords(el) {
+  el.innerHTML = el.innerHTML.trim().split(/ (?![^<]*>)/).map(w => `<span class="w">${w}</span>`).join(' ');
+  return [...el.querySelectorAll('.w')];
+}
+function words(ws, t, tin, st = .08) {
+  ws.forEach((w, i) => {
+    const k = P(t, tin + i * st, tin + i * st + .55, E.outExpo);
+    w.style.transform = `translateY(${(1 - k) * 60}px)`;
+    w.style.opacity = k;
+    w.style.filter = k < .99 ? `blur(${(1 - k) * 14}px)` : 'none';
+  });
+}
+function touch(dot, ring, t, at, pos) {
+  if (t < at - .45 || t > at + .5) return;
+  dot.style.left = pos[0] + 'px'; dot.style.top = pos[1] + 'px';
+  ring.style.left = pos[0] + 'px'; ring.style.top = pos[1] + 'px';
+  const inn = P(t, at - .45, at - .15, E.out), down = Math.sin(Math.PI * P(t, at - .1, at + .12, E.lin));
+  S(dot, { s: lerp(1.4, 1, inn) * (1 - down * .25), o: inn * (1 - P(t, at + .2, at + .5)) });
+  const rk = P(t, at, at + .45, E.out);
+  S(ring, { s: 1 + rk * 1.6, o: t > at ? (1 - rk) : 0 });
+}
+const press = (el, t, at) => el.style.transform = `scale(${1 - .05 * Math.sin(Math.PI * P(t, at - .05, at + .15, E.lin))})`;
+
+// ---------- emblem (vector) ----------
+const EMB = `<defs>
+ <linearGradient id="eg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF3C4"/><stop offset=".35" stop-color="#E8C25A"/><stop offset=".65" stop-color="#9C7020"/><stop offset="1" stop-color="#F3D27A"/></linearGradient>
+ <linearGradient id="eb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2C4A2A"/><stop offset="1" stop-color="#0E2213"/></linearGradient>
+ <clipPath id="ec"><path d="M150 22 268 58Q272 205 150 316 28 205 32 58Z"/></clipPath></defs>
+ <path d="M150 6 284 46Q292 214 150 334 8 214 16 46Z" fill="url(#eg)"/>
+ <path d="M150 22 268 58Q272 205 150 316 28 205 32 58Z" fill="url(#eb)"/>
+ <g clip-path="url(#ec)" opacity=".55">
+  <ellipse cx="80" cy="150" rx="46" ry="22" fill="#3E5B35" transform="rotate(-20 80 150)"/><ellipse cx="220" cy="130" rx="40" ry="18" fill="#4B4A2C" transform="rotate(25 220 130)"/>
+  <ellipse cx="200" cy="250" rx="50" ry="20" fill="#3E5B35" transform="rotate(-30 200 250)"/><ellipse cx="90" cy="250" rx="36" ry="16" fill="#26341F"/>
+  <ellipse cx="150" cy="80" rx="60" ry="14" fill="#1A2A16"/></g>
+ <g clip-path="url(#ec)">
+  <path d="M58 330Q66 250 150 238 234 250 242 330Z" fill="#33402A"/>
+  <path d="M58 330Q66 250 150 238 234 250 242 330Z" fill="none" stroke="url(#eg)" stroke-width="3" opacity=".5"/>
+  <rect x="134" y="268" width="32" height="22" rx="4" fill="#20291A"/>
+  <path d="M112 196h76v34q-38 22-76 0z" fill="#121A10"/>
+  <path d="M116 174h68l4 24h-76z" fill="#D6B07A"/>
+  <rect x="120" y="182" width="60" height="12" rx="6" fill="#0C120B"/>
+  <path d="M100 178Q104 120 150 116 196 120 200 178Z" fill="#4A5636"/>
+  <path d="M94 176h112v10H94z" fill="#3A452B"/>
+  <path d="M100 178Q104 120 150 116 196 120 200 178" fill="none" stroke="#5E6C45" stroke-width="4"/>
+ </g>
+ <path d="M150 22 268 58Q272 205 150 316 28 205 32 58Z" fill="none" stroke="#FFF3C4" stroke-width="2" opacity=".4"/>
+ <path d="M34 62h232l-12 22 12 22H34l12-22z" fill="#14200F" stroke="url(#eg)" stroke-width="3"/><text x="150" y="98" text-anchor="middle" font-family="Cairo" font-weight="900" font-size="36" fill="url(#eg)" stroke="#2A1E04" stroke-width="1.5" paint-order="stroke">حماة الثغور</text>
+ <path d="M150 292l5 10 11 1-8 7 3 11-11-6-11 6 3-11-8-7 11-1z" fill="url(#eg)"/>`;
+$('emb').innerHTML = `<div style="position:relative"><div id="embGlow" style="position:absolute;left:50%;top:50%;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;background:radial-gradient(circle,rgba(232,194,90,.35),rgba(232,194,90,0) 65%)"></div><svg width="420" height="476" viewBox="0 0 300 340" style="position:relative">${EMB}<rect id="embShine" x="-120" y="0" width="60" height="340" fill="#fff" opacity=".22" transform="skewX(-20)" clip-path="url(#ec)"/></svg></div>`;
+document.querySelectorAll('svg.mini').forEach(s => s.innerHTML = EMB.replace(/id="(e[gbc])"/g, 'id="m$1"').replace(/url\(#(e[gbc])\)/g, 'url(#m$1)'));
+
+// ---------- beams + particles ----------
+const BEAMS = [-34, -14, 14, 34].map((a, i) => { const d = document.createElement('div'); d.className = 'beam'; d.style.left = (i < 2 ? 120 : 540) + 'px'; $('beams').appendChild(d); return { el: d, a, ph: i * 1.7 }; });
+const PARTS = [];
+for (let i = 0; i < 60; i++) {
+  const d = document.createElement('div'); d.className = 'a';
+  const s = 3 + rnd() * 6;
+  d.style.cssText += `left:${rnd() * 1080}px;top:${rnd() * 1920}px;width:${s}px;height:${s}px;border-radius:50%;background:#F7E09A;box-shadow:0 0 ${s * 3}px #E8C25A`;
+  $('parts').appendChild(d);
+  PARTS.push({ el: d, sp: 20 + rnd() * 50, ph: rnd() * 6.28, amp: 10 + rnd() * 30, tw: .5 + rnd() * 2 });
+}
+// confetti
+const CONF = [];
+for (let i = 0; i < 70; i++) {
+  const d = document.createElement('div'); d.className = 'a';
+  const w = 10 + rnd() * 14;
+  d.style.cssText += `top:700px;width:${w}px;height:${w * (rnd() < .5 ? 1 : .45)}px;border-radius:${rnd() < .3 ? '50%' : '3px'};background:${['#F7E09A', '#E8C25A', '#FFFFFF', '#2FBF6A', '#C79531'][i % 5]}`;
+  $('conf').appendChild(d);
+  const a = -Math.PI / 2 + (rnd() - .5) * 2.6;
+  CONF.push({ el: d, vx: Math.cos(a) * (400 + rnd() * 800), vy: Math.sin(a) * (700 + rnd() * 900), vr: (rnd() - .5) * 1000 });
+}
+
+// ---------- scene titles + steps ----------
+const SCENES = [
+  { id: 'T1', a: 7.2, b: 16.4, pill: '👨‍🏫 بوابة المعلمين ورواد الفصول', ttl: 'تسجيل الدخول كمعلم برقم الهوية الوطنية', steps: ['1) اختر دخول كمعلم', '2) أدخل رقم الهوية الوطنية', '3) دخول تلقائي باسمك وصفة رائد الفصل'], at: [8.6, 9.6, 12.6] },
+  { id: 'T2', a: 16.8, b: 24.6, pill: '⚡ دخول سريع للطلاب', ttl: 'سجّل دخولك برقم الهوية', steps: ['1) اختر طالب', '2) أدخل رقم الهوية', '3) يتعرّف عليك وعلى فصلك تلقائياً'], at: [17.9, 18.9, 21.6] },
+  { id: 'T3', a: 25.0, b: 34.4, pill: '🧠 أداة «تابع فصلك» الذكية', ttl: 'تشكيلة الملعب وكشف اللاعبين (1 إلى 12)', steps: ['كشف فصلك كامل', 'تشكيلة الملعب ومواعيد مبارياتك', 'أرقام اللاعبين من 1 إلى 12'], at: [26.0, 28.6, 31.6] },
+  { id: 'T4', a: 34.8, b: 45.4, pill: '🎯 تحدي التوقعات والشارة الذهبية', ttl: 'صوّت وتوقّع النتيجة وركلات الترجيح!', steps: ['صوّت وتوقّع النتيجة وركلات الترجيح', 'الشارة الذهبية + الشارة اليومية', '⭐ اختيار أفضل 3 لاعبين والتصويت لأفضل لاعب'], at: [35.8, 40.2, 42.6] },
+  { id: 'T5', a: 45.8, b: 52.4, pill: '🧭 جولة شاملة في أقسام المنصة', ttl: 'كل ما تحتاجه في شريط تنقّل واحد', steps: [], at: [] },
+  { id: 'T6', a: 52.8, b: 56.0, pill: '🚀 شارك الحماس وتواصل معنا', ttl: '', steps: [], at: [] },
+];
+SCENES.forEach(sc => {
+  const p = document.createElement('div'); p.className = 'a'; p.style.top = '262px'; p.innerHTML = `<div class="pill">${sc.pill}</div>`;
+  const t = document.createElement('div'); t.className = 'a ttl'; t.style.top = '360px'; t.innerHTML = sc.ttl;
+  if (sc.ttl.length > 30) t.style.fontSize = '56px';
+  $('titles').append(p, t);
+  sc.pEl = p; sc.tEl = t; sc.ws = splitWords(t);
+});
+const stepsEl = $('steps');
+let curSteps = null;
+function setSteps(sc) {
+  if (curSteps === sc) return;
+  curSteps = sc;
+  stepsEl.innerHTML = sc ? sc.steps.map(s => `<div class="st">${s}</div>`).join('') : '';
+}
+
+// ---------- phone data ----------
+const PLAYERS = [[1, 'فهد العتيبي', 50, 90, 1], [2, 'عمر الشهري', 22, 70], [3, 'سلمان الغامدي', 78, 70], [4, 'تركي الهلالي', 50, 52], [5, 'راكان الدوسري', 16, 36], [6, 'نواف القحطاني', 84, 36], [7, 'بدر المالكي', 50, 16]];
+PLAYERS.forEach(([n, nm, x, y, gk]) => {
+  const d = document.createElement('div'); d.className = 'pl' + (gk ? ' gk' : '');
+  d.style.left = x + '%'; d.style.top = y + '%';
+  d.innerHTML = `<i>${n}</i><span>${nm}</span>`;
+  $('pitch').appendChild(d);
+});
+const PLS = [...document.querySelectorAll('.pl')];
+const ROSTER = [
+  [1, 'فهد بن ناصر العتيبي', 'حارس المرمى الأساسي', 'أساسي', '#EAF6EE', '#1F6B41'],
+  [4, 'تركي الهلالي', 'قلب الدفاع · وسط', 'الكابتن', '#FFF6DA', '#8A6A14'],
+  [6, 'نواف بن سعيد القحطاني', 'إنذار من المباراة السابقة', 'موقوف', '#FDECEB', '#B23C38', 1],
+  [7, 'بدر بن خالد المالكي', 'مهاجم', 'أساسي', '#EAF6EE', '#1F6B41'],
+  [10, 'زياد بن عبدالله السلمي', 'لاعب وسط', 'احتياط', '#EEF3EF', '#5D6E64'],
+  [12, 'ماجد بن تركي الشمراني', 'الحارس الاحتياطي', 'احتياط', '#EEF3EF', '#5D6E64'],
+];
+ROSTER.forEach(([n, nm, pos, bd, bg, fg, sus]) => {
+  const d = document.createElement('div'); d.className = 'row' + (sus ? ' sus' : '');
+  d.innerHTML = `<div class="n" style="${sus ? 'background:#B23C38' : ''}">${n}</div><div class="nm"><b>${nm}</b><small>${pos}</small></div><span class="bd" style="background:${bg};color:${fg}">${bd}</span>`;
+  $('roster').appendChild(d);
+});
+const ROWS = [...document.querySelectorAll('#roster .row')];
+const BP = [[7, 'بدر المالكي', 'مهاجم · هدفان وتمريرة حاسمة', 46], [4, 'تركي الهلالي', 'وسط · قائد الفريق', 33], [1, 'فهد العتيبي', 'حارس المرمى · تصديان حاسمان', 21]];
+BP.forEach(([n, nm, d, pc]) => {
+  const e = document.createElement('div'); e.className = 'bp';
+  e.innerHTML = `<div class="h"><div class="n" style="width:42px;height:42px;border-radius:12px;background:var(--g2);color:#fff;font-weight:900;font-size:20px;display:flex;align-items:center;justify-content:center">${n}</div><div style="flex:1"><b style="display:block;font-size:19px">${nm}</b><small>${d}</small></div><span class="pc" data-pc="${pc}">0%</span></div><div class="tr"><i style="width:0"></i></div>`;
+  $('bps').appendChild(e);
+});
+const BPS = [...document.querySelectorAll('#bps .bp')];
+
+// sections
+const SECS = [
+  ['01', '⚽', 'المباريات', 'جدول المواجهات بالتاريخ الهجري والميلادي واسم الحكم'],
+  ['02', '🏆', 'الشجرة الإقصائية', 'المسار الكامل لـ 27 فصلاً من دور الـ 32 حتى الكأس'],
+  ['03', '🏫', 'الفصول (27 فصلاً)', 'استعراض جميع فصول أول وثاني وثالث ثانوي بكشوفاتها'],
+  ['04', '📊', 'الإحصائيات', 'قائمة الهدافين والبطاقات الصفراء والحمراء وتحدي المراحل'],
+  ['05', '⚖️', 'الحكام واللوائح', 'لجنة الحكام وطاقم التحكيم وقوانين البطولة المعتمدة'],
+  ['06', '🎖️', 'المنظمون والجوائز', 'جدول الفصول المنظمة، فريق العمل، وجوائز التكريم'],
+].map(([no, ic, ti, p], i) => {
+  const d = document.createElement('div'); d.className = 'a';
+  d.style.left = (i % 2 === 0 ? 775 : 305) + 'px'; d.style.top = (640 + Math.floor(i / 2) * 355) + 'px';
+  d.innerHTML = `<div class="sc"><span class="no">${no}</span><div class="ic" style="font-size:40px">${ic}</div><b>${ti}</b><p>${p}</p></div>`;
+  $('secs').appendChild(d);
+  return d;
+});
+const NAVI = [['⚽', 'المباريات'], ['🏆', 'الشجرة'], ['🏫', 'الفصول'], ['📊', 'الإحصائيات'], ['⚖️', 'الحكام'], ['🎖️', 'الجوائز']];
+NAVI.forEach(([i, l]) => { const d = document.createElement('div'); d.innerHTML = `<span style="font-size:34px">${i}</span>${l}`; $('navbar').appendChild(d); });
+const NAVD = [...$('navbar').querySelectorAll('div:not(#navKnob)')];
+
+// layout measurements (phone space) for touch points
+function offs(el, root) { let x = 0, y = 0; while (el && el !== root) { x += el.offsetLeft; y += el.offsetTop; el = el.offsetParent; } return [x, y]; }
+const M = {};
+function measure() {
+  const ph = $('screen');
+  // screens are stacked absolutely; measure with each visible
+  ['kA', 'bA', 'kB', 'bB', 'gC', 'vbA'].forEach(id => {
+    const el = $(id), o = offs(el, ph);
+    M[id] = [o[0] + el.offsetWidth / 2, o[1] + el.offsetHeight / 2];
+  });
+  M.segA = offs($('kA').parentNode, ph); M.segAw = $('kA').parentNode.offsetWidth;
+  M.segB = offs($('kB').parentNode, ph); M.segBw = $('kB').parentNode.offsetWidth;
+}
+function typeInto(el, t, a, digits, rate = .11) {
+  const n = clamp(Math.floor((t - a) / rate) + 1, 0, digits.length);
+  const blink = Math.floor(t * 2.4) % 2 === 0;
+  el.innerHTML = (t < a ? `<span class="ph">10XXXXXXXX</span>` : digits.slice(0, n)) + (t > a - .4 && n < digits.length || blink ? '<span class="car"></span>' : '');
+}
+function screenIn(el, t, a, b, dir = 1) {
+  if (t < a - .01 || t > b + .5) { vis(el, false); return; }
+  vis(el, true);
+  const k = P(t, a, a + .55, E.outExpo), o = P(t, b, b + .45, E.inExpo);
+  el.style.transform = `translateX(${(1 - k) * -540 * dir + o * 540 * dir}px)`;
+  el.style.opacity = 1;
+}
+
+// =================== TIMELINE ===================
+function render(t) {
+  ['touch', 'tring', 'touch2', 'ring2'].forEach(id => hide($(id)));
+  // ambience
+  BEAMS.forEach(b => b.el.style.transform = `rotate(${b.a + Math.sin(t * .6 + b.ph) * 7}deg)`);
+  $('beams').style.opacity = P(t, 0, 1.5) * (t > 52.6 && t < 56 ? .5 : 1);
+  PARTS.forEach(p => {
+    const y = ((p.ph * 300 - t * p.sp) % 1920 + 1920) % 1920 - 960;
+    S(p.el, { x: Math.sin(t * .5 + p.ph) * p.amp, y: y - (parseFloat(p.el.style.top) - 960), o: (.35 + .65 * Math.abs(Math.sin(t * p.tw + p.ph))) * P(t, 0, 1.5) });
+  });
+  $('pc1').setAttribute('r', 300 + Math.sin(t * .8) * 10);
+  // gold flash between scenes
+  const fl = [7.0, 16.6, 24.8, 34.6, 45.6, 52.6, 56.0].map(x => Math.max(0, 1 - Math.abs(t - x) / .25)).reduce((a, b) => Math.max(a, b), 0);
+  $('flashC').setAttribute('r', 1300 * P(fl, 0, 1)); $('flashC').setAttribute('opacity', fl * .18);
+
+  // header bar
+  const hk = P(t, .2, 1.0, E.outExpo), ho = P(t, 55.7, 56.2, E.in);
+  S($('hdrW'), { y: (1 - hk) * -60 - ho * 80, o: hk * (1 - ho) });
+
+  sceneIntro(t);
+  sceneTitles(t);
+  scenePhone(t);
+  sceneSections(t);
+  sceneContact(t);
+  sceneOutro(t);
+}
+
+function sceneIntro(t) {
+  const out = P(t, 6.5, 7.1, E.inExpo);
+  const on = t < 7.2;
+  ['i1', 'i2', 'i3', 'i4', 'i5', 'i6', 'i7'].forEach(id => { if (!on) hide($(id)); });
+  if (t > 7.2 && t < 56) hide($('emb'));
+  if (!on) return;
+  const ek = P(t, .5, 1.6, E.spring);
+  S($('emb'), { y: (1 - ek) * -260 - out * 200, s: lerp(.4, 1, ek) * (1 + Math.sin(t * 2) * .01) * (1 - out * .5), o: P(t, .5, .8) * (1 - out), blur: out * 10 });
+  $('embShine').setAttribute('x', lerp(-140, 380, ((t - 1.4) % 3) / 1.1));
+  $('embGlow').style.opacity = .6 + Math.sin(t * 2.2) * .4;
+  const items = [['i1', 1.3, 0], ['i2', 1.6, 0], ['i3', 2.3, 0], ['i4', 2.6, 0], ['i5', 3.0, 0], ['i6', 3.3, 0], ['i7', 4.0, 0]];
+  items.forEach(([id, a]) => {
+    const k = P(t, a, a + .6, E.outExpo), kb = P(t, a, a + .6, E.outBack);
+    S($(id), { y: (1 - k) * 50 - out * 60, s: lerp(id === 'i6' ? 1.6 : .9, 1, id === 'i6' ? P(t, a, a + .7, E.outExpo) : kb), o: k * (1 - out), blur: (1 - k) * 12 + out * 12 });
+  });
+  $('i6').style.backgroundPosition = `${(t * 40) % 200}px 0`;
+}
+
+function sceneTitles(t) {
+  let active = null;
+  SCENES.forEach(sc => {
+    const w = win(t, sc.a, sc.b);
+    if (!w.on) { hide(sc.pEl); hide(sc.tEl); return; }
+    if (t < sc.b) active = sc;
+    const kb = P(t, sc.a, sc.a + .5, E.outBack);
+    S(sc.pEl, { s: kb * (1 - w.out * .3), o: clamp(kb * 2) * (1 - w.out), y: -w.out * 40 });
+    S(sc.tEl, { o: 1 - w.out, y: -w.out * 50, blur: w.out * 12 });
+    words(sc.ws, t, sc.a + .2, .07);
+  });
+  // steps bar
+  const sc = active && active.steps.length ? active : null;
+  setSteps(sc);
+  const sw = $('steps0');
+  if (!sc) { hide(sw); return; }
+  const k = P(t, sc.a + .3, sc.a + .9, E.outExpo), o = P(t, sc.b, sc.b + .4, E.in);
+  S(sw, { y: (1 - k) * 80 + o * 80, o: k * (1 - o) });
+  [...stepsEl.children].forEach((c, i) => {
+    const on = t >= sc.at[i] && (i === sc.at.length - 1 || t < sc.at[i + 1]);
+    c.classList.toggle('on', on);
+    c.style.transform = `scale(${1 + .06 * Math.sin(Math.PI * P(t, sc.at[i], sc.at[i] + .3, E.lin))})`;
+  });
+}
+
+// phone timeline: enters 7.4, flips between scenes, leaves 45.4
+const FLIPS = [16.6, 24.8, 34.6];
+function scenePhone(t) {
+  const pw = $('phoneW');
+  if (t < 7.3 || t > 46.0) { hide(pw); vis($('conf'), false); return; }
+  const en = P(t, 7.3, 8.3, E.spring), ex = P(t, 45.3, 45.9, E.inExpo);
+  let ry = 0, s = 1;
+  FLIPS.forEach(f => { const k = P(t, f - .3, f + .3, E.inOutExpo); if (k > 0 && k < 1) { ry = k < .5 ? k * 180 : (k - 1) * 180; s = 1 - Math.sin(Math.PI * k) * .08; } });
+  const fy = Math.sin(t * 1.1) * 8, rz = Math.sin(t * .7) * 1.2;
+  pw.style.visibility = 'visible';
+  pw.style.opacity = P(t, 7.3, 7.6) * (1 - P(t, 45.7, 45.9));
+  pw.style.transform = `translate(-50%,-50%) translate(0px,${(1 - en) * 1200 + fy + ex * 1300}px) perspective(2600px) rotateY(${ry + (1 - en) * 25}deg) rotateX(${(1 - en) * 15}deg) rotate(${rz}deg) scale(${s})`;
+  // app header text per scene
+  const sceneIdx = t < 16.6 ? 0 : t < 24.8 ? 1 : t < 34.6 ? 2 : 3;
+  const HD = [['منصة النشاط الرياضي', 'ثانوية ابن البيطار · قسم النشاط', 'تسجيل الدخول'], ['بطولة حماة الثغور', 'مدرسة ابن البيطار الثانوية', 'مباشر 🔴'], ['تابع فصلك بضغطة واحدة', 'فصل ثالث ثانوي / 2', 'كشف معتمد'], ['المباريات والتوقعات', 'دور الـ 16 · قمة اليوم', 'أفضل لاعب ⭐']][sceneIdx];
+  if ($('ahT').textContent !== HD[0]) { $('ahT').textContent = HD[0]; $('ahS').textContent = HD[1]; $('ahC').textContent = HD[2]; }
+
+  // ---- A: teacher login 7.4 - 16.6
+  screenIn($('sA'), t, 7.4, 16.5);
+  if (t < 17.2) {
+    const seg = P(t, 8.75, 9.1, E.outExpo);
+    $('kA').style.right = `${5 + seg * (M.segAw / 2 - 5)}px`;
+    popOne($('nA'), t, 9.15);
+    typeInto($('inA'), t, 9.9, '1084529316');
+    const vb = 11.7;
+    press($('bA'), t, vb);
+    $('bA').querySelector('.sp').style.opacity = P(t, vb + .1, vb + .2) * (1 - P(t, 12.4, 12.5));
+    $('bA').querySelector('.sp').style.transform = `rotate(${t * 720}deg)`;
+    okCard($('okA'), t, 12.55);
+    touch($('touch'), $('tring'), t, 8.75, [M.segA[0] + M.segAw * .25, M.kA[1]]);
+    touch($('touch'), $('tring'), t, vb, M.bA);
+  }
+  // ---- B: student login 16.6 - 24.8
+  screenIn($('sB'), t, 16.6, 24.7);
+  if (t > 16 && t < 25.4) {
+    const seg = P(t, 17.85, 18.2, E.outExpo);
+    $('kB').style.right = `${5 + (1 - seg) * (M.segBw / 2 - 5)}px`;
+    popOne($('nB'), t, 18.25);
+    typeInto($('inB'), t, 18.9, '1129485730', .1);
+    const vb = 20.6;
+    press($('bB'), t, vb);
+    $('bB').querySelector('.sp').style.opacity = P(t, vb + .1, vb + .2) * (1 - P(t, 21.3, 21.4));
+    $('bB').querySelector('.sp').style.transform = `rotate(${t * 720}deg)`;
+    okCard($('okB'), t, 21.45);
+    $('sBin').style.transform = `translateY(${-P(t, 21.3, 21.9, E.inOutExpo) * 250}px)`;
+    touch($('touch'), $('tring'), t, 17.85, [M.segB[0] + M.segBw * .75, M.kB[1]]);
+    touch($('touch'), $('tring'), t, vb, M.bB);
+  }
+  // ---- C: class tool 24.8 - 34.6
+  screenIn($('sC'), t, 24.8, 28.3);
+  screenIn($('sC2'), t, 28.5, 31.3);
+  screenIn($('sC3'), t, 31.5, 34.5);
+  if (t > 24 && t < 35.2) {
+    $('c1').textContent = Math.round(12 * P(t, 25.6, 26.8, E.out));
+    $('c2').textContent = Math.round(7 * P(t, 25.8, 27.0, E.out));
+    $('c3').textContent = Math.round(1 * P(t, 26.0, 26.6, E.out));
+    $('gC').style.boxShadow = `0 0 0 ${((t * 1.1) % 1) * 16}px rgba(232,194,90,${.5 * (1 - (t * 1.1) % 1)}),0 8px 20px rgba(211,166,60,.4)`;
+    press($('gC'), t, 28.0);
+    touch($('touch'), $('tring'), t, 28.0, M.gC);
+    PLS.forEach((p, i) => {
+      const k = P(t, 28.9 + i * .14, 29.4 + i * .14, E.outBack);
+      p.style.transform = `translate(-50%,-50%) translateY(${(1 - k) * 40}px) scale(${k})`;
+      p.style.opacity = clamp(k * 2);
+    });
+    ROWS.forEach((r, i) => {
+      const k = P(t, 31.8 + i * .12, 32.3 + i * .12, E.outExpo);
+      r.style.transform = `translateX(${(1 - k) * -120}px)` + (r.classList.contains('sus') ? ` scale(${1 + .04 * Math.sin(Math.PI * P(t, 33.0, 33.4, E.lin))})` : '');
+      r.style.opacity = k;
+    });
+  }
+  // ---- D: predictions 34.6 - 45.4
+  screenIn($('sD'), t, 34.6, 39.0);
+  screenIn($('sD2'), t, 39.2, 41.9);
+  screenIn($('sD3'), t, 42.1, 46);
+  if (t > 34 && t < 46) {
+    const vt = 35.9;
+    press($('vbA'), t, vt);
+    touch($('touch'), $('tring'), t, vt, M.vbA);
+    const vk = P(t, vt + .1, vt + .9, E.outExpo);
+    $('barA').style.width = `${58 * vk}%`; $('barB').style.width = `${42 * vk}%`;
+    $('vpA').textContent = `${Math.round(58 * vk)}% تصويت`; $('vpB').textContent = `${Math.round(42 * vk)}% تصويت`;
+    $('vbA').style.background = vk > 0 ? 'rgba(232,194,90,.25)' : 'none';
+    $('vbA').style.borderColor = vk > 0 ? '#E8C25A' : 'rgba(255,255,255,.25)';
+    const sA = t > 37.4 ? 2 : t > 36.9 ? 1 : 0, sB = t > 37.9 ? 2 : t > 37.6 ? 1 : 0;
+    $('sdA').textContent = sA; $('sdB').textContent = sB;
+    [['sdA', [36.9, 37.4]], ['sdB', [37.6, 37.9]]].forEach(([id, ts]) => {
+      const b = Math.max(...ts.map(x => Math.sin(Math.PI * P(t, x, x + .25, E.lin))));
+      $(id).style.transform = `scale(${1 + b * .15})`;
+    });
+    popOne($('pen'), t, 38.2);
+    // win
+    const wk = P(t, 39.4, 39.9, E.outBack);
+    $('win').style.transform = `scale(${wk}) rotate(${(1 - wk) * -6}deg)`; $('win').style.opacity = clamp(wk * 2);
+    const bk = P(t, 40.2, 40.7, E.outBack);
+    $('bdg').style.transform = `translateY(${(1 - bk) * 60}px)`; $('bdg').style.opacity = clamp(bk * 2);
+    BPS.forEach((b, i) => {
+      const k = P(t, 42.5 + i * .15, 43.0 + i * .15, E.outExpo);
+      b.style.transform = `translateY(${(1 - k) * 40}px)`; b.style.opacity = k;
+      const pc = +b.querySelector('.pc').dataset.pc, f = P(t, 43.0 + i * .15, 44.2 + i * .15, E.out);
+      b.querySelector('.tr i').style.width = `${pc * f}%`;
+      b.querySelector('.pc').textContent = `${Math.round(pc * f)}%`;
+    });
+    // confetti burst for the correct prediction
+    const ct = t - 39.4;
+    if (ct > 0 && ct < 2.2) {
+      vis($('conf'), true);
+      CONF.forEach(c => S(c.el, { x: c.vx * ct * .7, y: c.vy * ct + 1300 * ct * ct * .5, r: c.vr * ct, o: 1 - P(ct, 1.6, 2.2) }));
+    } else vis($('conf'), false);
+  } else vis($('conf'), false);
+  // active nav tab in app
+  $('nv0').classList.toggle('on', t < 34.6);
+}
+function popOne(el, t, a) {
+  const k = P(t, a, a + .45, E.outBack);
+  el.style.transform = `scale(${k})`; el.style.opacity = clamp(k * 2);
+}
+function okCard(el, t, a) {
+  const k = P(t, a, a + .55, E.outBack);
+  el.style.transform = `translateY(${(1 - k) * 120}px) scale(${lerp(.8, 1, k)})`; el.style.opacity = clamp(k * 2);
+  el.querySelector('.ckp').style.strokeDashoffset = 24 * (1 - P(t, a + .25, a + .6, E.out));
+}
+
+function sceneSections(t) {
+  const on = t > 45.9 && t < 53.0;
+  vis($('secs'), on);
+  if (!on) { hide($('navW')); return; }
+  const out = P(t, 52.3, 52.8, E.inExpo);
+  const hiIdx = clamp(Math.floor((t - 48.0) / .7), -1, 5);
+  SECS.forEach((d, i) => {
+    const k = P(t, 46.1 + i * .14, 46.7 + i * .14, E.outBack);
+    const hi = i === hiIdx && t < 52.2;
+    d.firstChild.classList.toggle('hi', hi);
+    S(d, { y: (1 - k) * 80 - out * 60, s: k * (hi ? 1.05 : 1) * (1 - out * .2), o: clamp(k * 2) * (1 - out), r: (1 - k) * (i % 2 ? 4 : -4) });
+  });
+  const nk = P(t, 46.9, 47.5, E.outBack);
+  S($('navW'), { s: nk, o: clamp(nk * 2) * (1 - out), y: out * 60 });
+  const idx = Math.max(0, hiIdx);
+  const navW = 960, cell = navW / 6;
+  // RTL: first item sits at the right
+  const target = navW - cell * (idx + 1) + (cell - 146) / 2;
+  const prev = navW - cell * Math.max(1, idx) + (cell - 146) / 2;
+  const mk = P(t, 48.0 + idx * .7, 48.3 + idx * .7, E.outExpo);
+  $('navKnob').style.left = `${idx === 0 ? target : lerp(prev, target, mk)}px`;
+  NAVD.forEach((d, i) => d.classList.toggle('on', i === idx));
+}
+
+function sceneContact(t) {
+  const on = t > 52.7 && t < 56.5;
+  ['cb1', 'cb2', 'cta'].forEach(id => { if (!on) hide($(id)); });
+  if (!on) return;
+  popIn($('cb1'), t, 53.0, 55.9, { dy: 80 });
+  popIn($('cb2'), t, 53.25, 55.9, { dy: 80 });
+  popIn($('cta'), t, 53.6, 55.9, { dy: 40, s0: .95 });
+  touch($('touch2'), $('ring2'), t, 54.4, [300, 820]);
+  touch($('touch2'), $('ring2'), t, 55.2, [300, 1080]);
+  ['cb1', 'cb2'].forEach((id, i) => {
+    const at = [54.4, 55.2][i];
+    $(id).firstChild.style.transform = `scale(${1 - .04 * Math.sin(Math.PI * P(t, at - .05, at + .15, E.lin))})`;
+  });
+}
+
+function sceneOutro(t) {
+  const on = t > 55.8;
+  ['outW', 'o1', 'o2', 'o3', 'o4'].forEach(id => { if (!on) hide($(id)); });
+  if (!on) return;
+  const fk = P(t, 55.9, 56.8, E.outExpo);
+  S($('outW'), { s: lerp(1.15, 1, fk), o: fk });
+  popIn($('o1'), t, 56.2, 99);
+  popIn($('o2'), t, 56.45, 99);
+  const ek = P(t, 56.6, 57.6, E.spring);
+  S($('emb'), { y: 130 + (1 - ek) * -120, s: lerp(.5, 1.05, ek), o: P(t, 56.6, 56.9) });
+  $('embShine').setAttribute('x', lerp(-140, 380, ((t - 57) % 2.4) / 1.0));
+  popIn($('o3'), t, 57.3, 99, { dy: 60 });
+  popIn($('o4'), t, 57.7, 99, { dy: 60 });
+}
+
+// =================== driver ===================
+const params = new URLSearchParams(location.search);
+const stage = $('stage');
+window.renderAt = t => render(t);
+async function boot() {
+  await document.fonts.ready;
+  // measure each phone screen while it is laid out
+  ['sA', 'sB', 'sC', 'sC2', 'sC3', 'sD', 'sD2', 'sD3'].forEach(id => vis($(id), true));
+  measure();
+  SCENES.forEach(sc => { let f = parseFloat(getComputedStyle(sc.tEl).fontSize); while (sc.tEl.offsetWidth > 990 && f > 30) { f -= 2; sc.tEl.style.fontSize = f + 'px'; } });
+  if (params.has('render')) { window.READY = true; return; }
+  const fit = () => stage.style.transform = `scale(${Math.min(innerWidth / 1080, innerHeight / 1920)})`;
+  fit(); addEventListener('resize', fit);
+  let t0 = performance.now(), paused = false, tp = 0;
+  const q = parseFloat(params.get('t'));
+  if (!isNaN(q)) { render(q); return; }
+  addEventListener('click', () => { paused = !paused; if (!paused) t0 = performance.now() - tp * 1000; });
+  (function loop(now) {
+    if (!paused) { tp = ((now - t0) / 1000) % T_END; render(tp); }
+    $('ui').textContent = tp.toFixed(2) + 's';
+    requestAnimationFrame(loop);
+  })(performance.now());
+}
+boot();
+</script>
+</body>
+</html>
