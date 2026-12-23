@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
-<title>مصنع RED ROOMS</title>
-<meta name="claude:search" content="A 3D first-person horror toy factory you walk through in the browser, in Arabic. You follow one fenced path, finish eight missions to open locked doors, jump and crouch past lasers, crushers and parkour, and flee through vents where the arrows lie. Dark, red-lit rooms with dolls, a restaurant and a cashier; a mascot horror escape game.">
+<title>RED ROOMS</title>
+<meta name="claude:search" content="RED ROOMS, a 3D horror game in Arabic played in the browser. For four nights you sit at a desk streaming on a dark web site: watch three dolls on security cameras, manage power and viewers, and obey three rules (freeze, hide, close your eyes) when a doll arrives. On the fifth night you escape on foot through a toy factory with missions, traps and vents. A five-nights style survival game with a mascot horror escape.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
 <style>
@@ -30,12 +30,47 @@ p{margin:0 0 14px;max-width:62ch}
 #hint{position:fixed;bottom:16px;inset-inline:16px;text-align:center;text-shadow:0 1px 6px #000,0 0 3px #000;pointer-events:none}
 #stick{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
 #stick i{position:absolute;inset:36px;border-radius:50%;background:rgba(255,255,255,.4)}
+#desk{position:fixed;inset:0;pointer-events:none}
+#desk>*{pointer-events:auto}
+#stat{position:absolute;top:0;inset-inline:0;white-space:nowrap;display:flex;gap:14px;align-items:baseline;padding:10px 14px;font:400 22px/1 Lalezar,Tahoma,sans-serif;text-shadow:0 2px 8px #000;pointer-events:none}
+#clock{font-size:34px;margin-inline-end:auto}
+#site{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(rgba(0,0,0,.22) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 120px 30px #000}
+#site>*{pointer-events:auto}
+#url{position:absolute;top:52px;inset-inline:12px;display:flex;gap:10px;align-items:center;direction:ltr;font:600 14px/1 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.72);padding:8px 10px;color:#9fe39f}
+#url b{color:#ff4030;margin-inline-start:auto}
+#cams{position:absolute;top:92px;inset-inline-start:12px;display:flex;flex-wrap:wrap;gap:6px;max-width:210px;direction:ltr}
+#cams button{min-width:44px;padding:6px;background:rgba(0,0,0,.72);font-family:ui-monospace,Consolas,monospace}
+#cams button.on{background:var(--red)}
+#chat{position:absolute;bottom:150px;inset-inline-end:12px;width:min(230px,55%);display:flex;flex-direction:column;gap:3px;font-size:14px;pointer-events:none}
+#chat span{background:rgba(0,0,0,.62);padding:3px 8px;align-self:flex-start}
+#chat span b{color:#9fe39f;font-weight:600}
+#mute{position:absolute;inset:0;display:grid;place-items:center;background:#050303;font:600 20px/1.4 ui-monospace,Consolas,monospace;color:#9fe39f;direction:ltr;pointer-events:none}
+#pad{position:absolute;bottom:12px;inset-inline:10px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#pad button{flex:1 1 90px;max-width:170px;min-height:54px;font-size:18px;background:rgba(42,13,11,.9);touch-action:none;user-select:none;-webkit-user-select:none}
+#pad button.on{background:var(--red)}
+.cue{position:absolute;pointer-events:none!important;background:radial-gradient(closest-side,rgba(255,40,25,.85),transparent);animation:beat .7s infinite alternate}
+#cue-left{inset-block:15%;left:-60px;width:170px}#cue-right{inset-block:15%;right:-60px;width:170px}#cue-up{inset-inline:20%;top:-60px;height:170px}
+@keyframes beat{from{opacity:.35}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.cue{animation:none}}
+@media (max-width:640px){#stat{font-size:15px;gap:8px;white-space:nowrap}#clock{font-size:24px}#url{top:44px;font-size:12px}#cams{top:80px}#chat{bottom:140px}}
+#lid{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0;transition:opacity .12s}
+#end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:rgba(10,2,2,.9)}
+#end h2{font:400 clamp(40px,9vw,76px)/1.1 Lalezar,Tahoma,sans-serif;margin:0;color:#fff;text-shadow:0 0 18px var(--red)}
+#end button{background:var(--red);font-size:19px;padding:10px 28px}
 [hidden]{display:none!important}
 </style></head><body>
 <canvas id="view" aria-label="خريطة المصنع ثلاثية الأبعاد"></canvas>
 <div id="bar" hidden><span id="where"></span><button id="lamp">الكشاف</button><button id="places">الأماكن والكاميرات</button><button id="up">من فوق</button></div>
 <div id="list" hidden></div>
-<div id="home"><h1>مصنع RED ROOMS</h1><p id="about">جاري التحميل…</p><div class="row"><button id="go" disabled>ادخل المصنع</button></div></div>
+<div id="home"><h1>RED ROOMS</h1><p id="about">جاري التحميل…</p><div class="row"><button id="go" disabled>ابدأ الليلة 1</button><button id="run" disabled>الليلة 5: الهروب من المصنع</button></div></div>
+<div id="lid"></div>
+<div id="desk" hidden>
+<div id="site" hidden><div id="url"><span>redrooms.onion/live</span><span id="seen"></span><b>● LIVE</b></div><div id="cams"></div><div id="mute" hidden>CAM 7 · AUDIO ONLY</div><div id="chat" aria-live="off"></div></div>
+<div class="cue" id="cue-left" hidden></div><div class="cue" id="cue-up" hidden></div><div class="cue" id="cue-right" hidden></div>
+<div id="stat"><span id="clock">12 AM</span><span id="nite"></span><span id="volt"></span><span id="eyes"></span></div>
+<div id="pad"><button id="b-right">يمين</button><button id="b-up">فوق</button><button id="b-left">يسار</button><button id="b-mon">الشاشة</button><button id="b-hide">اختبي</button><button id="b-eyes">غمّض</button></div>
+</div>
+<div id="end" hidden><h2 id="end-t"></h2><p id="end-p"></p><div class="row"><button id="end-b"></button><button id="end-home" style="background:#2a0d0b">القائمة</button></div></div>
 <div id="hud" hidden></div><div id="flash" hidden></div><button id="hop" hidden>نط</button>
 <div id="hint" hidden></div><div id="stick" hidden><i></i></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
@@ -192,17 +227,105 @@ function play(dt, now) { if (rules) obey(JSON.parse(rules.tick(dt, me.x, me.y, m
 const PY = 'https://cdn.jsdelivr.net/pyodide/v0.27.0/full/';
 async function loadRules() {
   try {
-    $('hud').textContent = 'جاري تحميل قوانين اللعب…';
+    $('go').textContent = 'جاري التحميل…';
     await new Promise((ok, no) => { const s = document.createElement('script'); s.src = PY + 'pyodide.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
     const py = await loadPyodide({indexURL: PY}), code = await (await fetch('code.json')).json();
     py.FS.mkdirTree('/g/redrooms_map');
     for (const [n, t] of Object.entries(code)) py.FS.writeFile('/g/redrooms_map/' + n, t);
-    py.runPython("import sys, json\nsys.path.insert(0, '/g')\nfrom redrooms_map import game, layout\nG = game.Game(layout)\ndef tick(dt, x, y, z, low):\n    return json.dumps(G.step(dt, x, y, z, bool(low)))");
-    rules = {tick: py.globals.get('tick'), run: (t) => py.runPython(t)};
-    $('hud').textContent = '';
-  } catch (e) { $('hud').textContent = 'قوانين اللعب ما تحمّلت. تقدر تتمشى في الماب بس.'; console.error(e); }
+    py.runPython("import sys, json\nsys.path.insert(0, '/g')\nfrom redrooms_map import game, layout, night\nG = game.Game(layout)\nN = None\ndef night_start(n, seed=None):\n    global N\n    N = night.Night(layout, int(n), seed)\ndef night_tick(dt, moved, monitor, cam, hide, eyes):\n    return json.dumps(N.step(dt, bool(moved), bool(monitor), int(cam), bool(hide), bool(eyes)))\ndef tick(dt, x, y, z, low):\n    return json.dumps(G.step(dt, x, y, z, bool(low)))");
+    rules = {tick: py.globals.get('tick'), run: (t) => py.runPython(t), start: py.globals.get('night_start'), night: py.globals.get('night_tick')};
+    $('go').disabled = false;
+    $('go').textContent = 'ابدأ الليلة ' + saved();
+  } catch (e) { $('about').textContent = 'قوانين اللعب ما تحمّلت، فالليالي ما تشتغل. تقدر تتمشى في المصنع بس.'; $('hud').textContent = ''; console.error(e); }
 }
-// ---- modes: over (from above), walk, cam
+// ---- the desk: nights 1 to 4
+const desk = {n: 1, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, yaw: 0, pitch: 0, z: 120, over: '', scare: 0, cues: {}};
+const LOOK = {front: [0, -4], left: [-90, 0], right: [90, 0], up: [25, 17]};
+const saved = () => { try { return Math.min(5, Math.max(1, +localStorage.getItem('rr-night') || 1)); } catch { return 1; } };
+const save = (n) => { try { localStorage.setItem('rr-night', n); } catch { /* the night is just not remembered */ } };
+let audio = null;
+function knock(side) {      // a dry knock from the side the doll is on; there is no music in this game
+  try {
+    audio ||= new AudioContext();
+    const len = audio.sampleRate * .09, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+    for (const at of [0, .22, .44]) {
+      const src = audio.createBufferSource(), pan = audio.createStereoPanner(), low = audio.createBiquadFilter();
+      src.buffer = buf; low.type = 'lowpass'; low.frequency.value = side === 'up' ? 900 : 320; pan.pan.value = side === 'left' ? -1 : side === 'right' ? 1 : 0;
+      src.connect(low).connect(pan).connect(audio.destination); src.start(audio.currentTime + at);
+    }
+  } catch { /* no sound on this device */ }
+}
+function doll(name, x, y, z, yaw) { const d = dynOf['DOLL_' + name]; d.g.position.copy(V(x, y, z)); d.g.rotation.y = -(yaw - D.dolls[name]) * Math.PI / 180; }
+function night(n) {
+  if (n >= 5) { save(5); $('end').hidden = true; jump(RUNS[0]); return; }
+  Object.assign(desk, {n, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, over: '', scare: 0, cues: {}});
+  rules.start(n);
+  $('end').hidden = true; $('chat').textContent = ''; $('nite').textContent = 'الليلة ' + n; $('flash').hidden = true;
+  for (const s of ['left', 'up', 'right']) $('cue-' + s).hidden = true;
+  show('desk'); paint();
+}
+function paint() {
+  for (const k of ['left', 'up', 'right']) $('b-' + k).classList.toggle('on', desk.look === k);
+  $('b-mon').classList.toggle('on', desk.mon); $('b-hide').classList.toggle('on', desk.hide); $('b-eyes').classList.toggle('on', desk.eyes);
+  $('site').hidden = !desk.mon; $('mute').hidden = desk.cam !== 6;
+  [...$('cams').children].forEach((b, i) => b.classList.toggle('on', i === desk.cam));
+  $('lid').style.opacity = desk.eyes ? 1 : desk.hide ? .55 : 0;
+}
+function look(k) { if (desk.over) return; desk.look = desk.look === k ? 'front' : k; desk.mon = false; desk.moved = true; paint(); }
+function screen(on = !desk.mon) { if (desk.over || desk.mon === on) return; desk.mon = on; desk.look = 'front'; desk.moved = true; paint(); }
+function pick(i) { if (desk.cam !== i) { desk.cam = i; desk.moved = true; paint(); } }
+function hold(k, on) { if (desk.over || desk[k] === on) return; desk[k] = on; if (k === 'hide') { desk.moved = true; if (on) desk.mon = false; } paint(); }
+D.cams.forEach((c, i) => { const b = document.createElement('button'); b.textContent = 'CAM ' + (i + 1); b.onclick = () => pick(i); $('cams').append(b); });
+for (const k of ['left', 'up', 'right']) $('b-' + k).onclick = () => look(k);
+$('b-mon').onclick = () => screen();
+for (const k of ['hide', 'eyes']) {
+  const b = $('b-' + k);
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); hold(k, true); });
+  for (const up of ['pointerup', 'pointercancel']) b.addEventListener(up, () => hold(k, false));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+function deskStep(dt, now) {
+  if (!desk.over) for (const c of JSON.parse(rules.night(dt, desk.moved, desk.mon, desk.cam, desk.hide, desk.eyes))) {
+    if (c[0] === 'doll') doll(c[1], c[2], c[3], c[4], c[5]);
+    else if (c[0] === 'clock') $('clock').textContent = c[1];
+    else if (c[0] === 'power') { $('volt').textContent = 'كهرب ' + c[1] + '%'; if (!c[1]) { desk.mon = false; paint(); } }
+    else if (c[0] === 'viewers') { $('eyes').textContent = c[1].toLocaleString('en') + ' مشاهد'; $('seen').textContent = c[1].toLocaleString('en') + ' watching'; }
+    else if (c[0] === 'chat') { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = 'anon' + (100 + Math.floor(Math.random() * 900)) + ': '; s.append(b, c[2]); $('chat').append(s); while ($('chat').children.length > 5) $('chat').firstChild.remove(); }
+    else if (c[0] === 'cue') { $('cue-' + c[1]).hidden = !c[2]; desk.cues[c[1]] = c[2]; if (c[2]) knock(c[1]); }
+    else if (c[0] === 'hud') $('hud').textContent = c[2];
+    else if (c[0] === 'flash') { $('flash').textContent = c[2]; $('flash').hidden = false; flashEnd = now + 1800; }
+    else if (c[0] === 'scare') {
+      desk.over = 'lost'; desk.scare = now; desk.mon = desk.hide = desk.eyes = false; desk.look = 'front'; paint(); doll(c[1], c[2], c[3], c[4], c[5]); knock('up');
+      for (const s of ['left', 'up', 'right']) $('cue-' + s).hidden = true;
+      $('hud').textContent = ''; $('flash').hidden = true;
+      setTimeout(() => finish(c[7], 'انتهى البث.', 'أعد الليلة ' + desk.n, desk.n), 1700);
+    } else if (c[0] === 'win') {
+      desk.over = 'won'; desk.mon = false; paint(); save(desk.n + 1);
+      desk.n < 4 ? finish('الساعة 6 الصبح', 'عدّت الليلة ' + desk.n + '. المشاهدين يبغون زيادة.', 'الليلة ' + (desk.n + 1), desk.n + 1)
+        : finish('الموقع سحبك', 'الشاشة طفت. لما فتحت عيونك لقيت نفسك داخل المصنع اللي كنت تراقبه.', 'الليلة 5: اهرب', 5);
+    }
+  }
+  desk.moved = false;
+  const scared = desk.over === 'lost', t = LOOK[desk.look], k = Math.min(1, dt * (scared ? 30 : 9));
+  desk.yaw += (t[0] - desk.yaw) * k; desk.pitch += ((scared ? 14 : desk.hide ? -55 : t[1]) - desk.pitch) * k; desk.z += ((desk.hide ? 58 : 120) - desk.z) * k;
+  if (desk.mon) { const f = D.cams[desk.cam]; cam.fov = f[7]; cam.position.copy(V(f[1], f[2], f[3])); cam.lookAt(V(f[4], f[5], f[6])); }
+  else {
+    const a = desk.yaw * Math.PI / 180, p = desk.pitch * Math.PI / 180, j = scared && !still ? Math.sin(now / 18) * 2.5 : 0;
+    cam.fov = scared ? 58 : 75;
+    cam.position.copy(V(D.chair[0], D.chair[1] + j, desk.z));
+    cam.lookAt(cam.position.clone().add(V(Math.cos(a) * Math.cos(p) * 100, Math.sin(a) * Math.cos(p) * 100, Math.sin(p) * 100)));
+  }
+  cam.updateProjectionMatrix();
+  if (now > flashEnd) $('flash').hidden = true;
+}
+function finish(title, text, button, next) {
+  $('flash').hidden = true; flashEnd = 0; $('hud').textContent = '';
+  $('end-t').textContent = title; $('end-p').textContent = text; $('end-b').textContent = button; $('end').hidden = false;
+  $('end-b').onclick = () => night(next); $('end-b').focus();
+}
+$('end-home').onclick = () => { $('end').hidden = true; $('go').textContent = saved() < 5 ? 'ابدأ الليلة ' + saved() : 'ابدأ الليلة 1'; show('over'); };
+// ---- modes: over (from above), walk, cam, desk
 let mode = 'over', fixed = null, orbit = {a: .55, tilt: .85, far: 250, touched: false}, eye = 0, tall = 162;
 function show(m) {
   mode = m;
@@ -212,7 +335,7 @@ function show(m) {
   scene.fog = over ? null : fog;
   sky.intensity = over ? 2.6 : .42;
   renderer.toneMappingExposure = over ? 1.15 : 1.5;
-  $('home').hidden = !over; $('bar').hidden = over; $('list').hidden = true; $('hint').hidden = over; $('hud').hidden = m !== 'walk'; $('hop').hidden = !(touch && m === 'walk');
+  $('home').hidden = !over; $('bar').hidden = over; $('list').hidden = true; $('hint').hidden = over; $('hud').hidden = m !== 'walk' && m !== 'desk'; $('desk').hidden = m !== 'desk'; if (m !== 'desk') $('lid').style.opacity = 0; if (m === 'desk') { $('bar').hidden = true; $('hint').hidden = true; $('hud').textContent = ''; } $('hop').hidden = !(touch && m === 'walk');
   $('hint').textContent = m === 'cam' ? 'كاميرا مراقبة. اختر مكان عشان ترجع تمشي.' : touch ? 'نص الشاشة اليسار للمشي، واليمين للنظر' : 'W A S D للمشي، Shift للجري، Space للنط، والماوس للنظر (اضغط على الشاشة)';
   cam.near = over ? 4 : .12; cam.far = over ? 1200 : 400;
   cam.fov = m === 'cam' ? fixed[7] : over ? 45 : 75;
@@ -232,19 +355,28 @@ function section(title, items) {
   for (const [t, f] of items) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; row.append(b); }
   list.append(h, row);
 }
+section('الليالي', [1, 2, 3, 4, 5].map((n) => ['الليلة ' + n, () => { list.hidden = true; rules ? night(n) : jump(RUNS[0]); }]));
 section('مسار الهروب', RUNS.map((r) => [r[0], () => jump(r)]));
 section('الأماكن', Object.keys(NAMES).filter((n) => SPOTS[n]).map((n) => [NAMES[n], () => enter(n)]));
 section('كاميرات المراقبة', D.cams.map((c, i) => [(i + 1) + ' ' + NAMES[c[0].split('_')[1]], () => { fixed = c; show('cam'); }]));
 $('places').onclick = () => { list.hidden = !list.hidden; $('hint').hidden = !list.hidden; const top = $('bar').offsetHeight + 4; list.style.cssText = `top:${top}px;max-height:calc(100% - ${top + 14}px)`; if (document.pointerLockElement) document.exitPointerLock(); };
 $('up').onclick = () => show('over');
-$('go').onclick = () => jump(RUNS[0]);
+$('go').onclick = () => night(saved() < 5 ? saved() : 1);
+$('run').onclick = () => jump(RUNS[0]);
 $('hop').onclick = hop;
 $('lamp').onclick = () => { torchOn = !torchOn; $('lamp').classList.toggle('on', torchOn); };
 $('lamp').classList.add('on');
 // ---- keys, mouse, touch
 const keys = {};
-addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyF' && !e.repeat) $('lamp').click(); if (e.code === 'Space') hop(); if (mode === 'walk' && /Arrow|Space/.test(e.code)) e.preventDefault(); });
-addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyF' && !e.repeat) $('lamp').click(); if (e.code === 'Space') hop(); if (mode === 'walk' && /Arrow|Space/.test(e.code)) e.preventDefault();
+  if (mode === 'desk' && !e.repeat) {
+    const k = e.code;
+    if (k === 'KeyA' || k === 'ArrowLeft') look('left'); else if (k === 'KeyD' || k === 'ArrowRight') look('right'); else if (k === 'KeyW' || k === 'ArrowUp') look('up'); else if (k === 'KeyS' || k === 'ArrowDown') look(desk.look);
+    else if (k === 'KeyE' || k === 'Tab') screen(); else if (k === 'Space') hold('eyes', true); else if (k === 'KeyH' || k === 'ControlLeft') hold('hide', true); else if (/^Digit[1-7]$/.test(k)) { screen(true); pick(+k[5] - 1); }
+    if (/Arrow|Space|Tab/.test(k)) e.preventDefault();
+  }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; if (mode === 'desk') { if (e.code === 'Space') hold('eyes', false); if (e.code === 'KeyH' || e.code === 'ControlLeft') hold('hide', false); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 const view = $('view'), ptr = new Map(), stick = {x: 0, y: 0};
 const turn = (dx, dy, k) => { me.yaw += dx * k; me.pitch = Math.max(-85, Math.min(85, me.pitch - dy * k)); };
@@ -287,6 +419,8 @@ function frame(now) {
     cam.position.set(mid.x + far * Math.cos(orbit.tilt) * Math.sin(orbit.a), far * Math.sin(orbit.tilt), mid.z + far * Math.cos(orbit.tilt) * Math.cos(orbit.a));
     cam.lookAt(mid.x, -12, mid.z);
     cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * .11, innerWidth, innerHeight);   // keeps the map above the title
+  } else if (mode === 'desk') {
+    deskStep(dt, now);
   } else if (mode === 'cam') {
     cam.position.copy(V(fixed[1], fixed[2], fixed[3])); cam.lookAt(V(fixed[4], fixed[5], fixed[6]));
     $('where').textContent = 'CAM ' + fixed[0][3];
@@ -304,15 +438,16 @@ function frame(now) {
     if (now > flashEnd) $('flash').hidden = true;
   }
   torch.visible = torchOn && mode === 'walk';
+  scene.fog = mode === 'over' ? null : fog;
   torch.position.copy(cam.position); torch.position.y -= .25;
   torch.target.position.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
   relight(now);
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
-window.walkTest = {hop, play, dynOf, tour: D.tour, jumps: D.jumps, rules: () => rules, won: () => won, hud: () => $('hud').textContent, jump, RUNS, blocked, route: D.route, where: () => roomAt(me.x, me.y, me.z + 50), me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
-$('about').textContent = `${D.area.toLocaleString('en')} متر مربع ومسار واحد من نفق القطار لين المصعد، فيه 8 مهمات، فخاخ وباركور، و${D.escape} متر هروب بين الممرات وفتحات التهوية. لف الخريطة بالسحب، أو ادخل وامش فيها.`;
-$('go').disabled = false;
+window.walkTest = {desk, night, look, screen, pick, hold, deskStep, hop, play, dynOf, tour: D.tour, jumps: D.jumps, rules: () => rules, won: () => won, hud: () => $('hud').textContent, jump, RUNS, blocked, route: D.route, where: () => roomAt(me.x, me.y, me.z + 50), me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
+$('about').textContent = 'أنت تبث على الدارك ويب من قبو تحت مصنع ألعاب. أربع ليالي على المكتب: راقب الدمى بالكاميرات، واتبع القوانين الثلاث، وخل المشاهدين عندك. في الليلة الخامسة الموقع يسحبك داخل المصنع وتهرب.';
+$('run').disabled = false;
 show('over');
 requestAnimationFrame(frame);
 loadRules();
