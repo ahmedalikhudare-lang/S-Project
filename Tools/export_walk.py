@@ -1,6 +1,6 @@
 """Writes the browser version of the map and its game.  python3 Tools/export_walk.py <output folder>   (needs Pillow)
 
-The page loads pyodide from jsdelivr to run game.py; if that fails it still shows the map."""
+The page plays by walk/rules.js, a copy of night.py and game.py; Tools/parity_check.py keeps the two the same."""
 import json
 import math
 import os
@@ -11,11 +11,12 @@ from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "Content", "Python"))
-from redrooms_map import layout as L  # noqa: E402
+from redrooms_map import layout as L, night as N  # noqa: E402
 
 out = sys.argv[1]
 os.makedirs(os.path.join(out, "tex"), exist_ok=True)
 shutil.copy(os.path.join(HERE, "walk", "index.html"), out)
+shutil.copy(os.path.join(HERE, "walk", "rules.js"), out)
 for kind in {v[0] for v in L.SURFACE.values()}:
     Image.open(os.path.join(HERE, "map_textures", kind + ".png")).convert("L").save(os.path.join(out, "tex", kind + ".jpg"), quality=82)
 shapes, mats = ["Cube", "Cylinder", "Sphere", "Cone"], list(L.COLORS)
@@ -42,12 +43,10 @@ data = dict(mats=[[*L.COLORS[m], *L.SURFACE[m]] for m in mats], rows=rows,
             texts=[[t["text"], *t["p"], t["yaw"], t["size"], *t["color"]] for t in L.TEXTS],
             route=L.ESCAPE, escape=round(sum(math.dist(a[:3], b[:3]) for a, b in zip(L.ESCAPE, L.ESCAPE[1:]) if math.dist(a[:3], b[:3]) < 3000) / 100),
             dyn=[[k, *v] for k, v in L.PLAY.DYN.items()] + [["DOLL_" + d, *v[0][1]] for d, v in L.DOLLS.items()],
-            dolls={d: v[0][2] for d, v in L.DOLLS.items()}, chair=L.PLAYER["p"], tour=L.PLAY.TOUR, jumps=[j[:3] for j in L.PLAY.JUMPS], tints=L.PLAY.LIGHT_COLORS,
+            dolls={d: v[0][2] for d, v in L.DOLLS.items()}, dollsAt=L.DOLLS,
+            night={k: getattr(N, k) for k in ("SIDE", "RULE", "HOUR", "NIGHTS", "HOLD", "TEXT", "CHAT", "NAMES", "FACE")},
+            play={k: getattr(L.PLAY, k) for k in ("START", "CHECK", "INDEX", "ITEMS", "MISSIONS", "LOCKS", "CRUSH", "LASER", "ZONES", "DEAD", "CHASES", "END", "TEXT", "DYN")}, chair=L.PLAYER["p"], tour=L.PLAY.TOUR, jumps=[j[:3] for j in L.PLAY.JUMPS], tints=L.PLAY.LIGHT_COLORS,
             cams=[[c["name"], *c["p"], *c["look"], c["fov"]] for c in L.CAMERAS], area=round(L.AREA))
 with open(os.path.join(out, "map.json"), "w") as f:
     json.dump(data, f, separators=(",", ":"))
-# the rules of the game run in the page from the very same Python files
-SRC = os.path.join(HERE, "..", "Content", "Python", "redrooms_map")
-with open(os.path.join(out, "code.json"), "w") as f:
-    json.dump({n: open(os.path.join(SRC, n), encoding="utf-8").read() for n in sorted(os.listdir(SRC)) if n.endswith(".py")}, f)
 print(len(rows), "pieces")

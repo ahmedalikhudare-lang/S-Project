@@ -12,7 +12,7 @@ The three rules. The father comes to the door on the left: do not move. The moth
 window above the screens: hide from the camera. The child comes from the bathroom on the right:
 close your eyes. Hiding or shutting your eyes with nobody there loses viewers, and at zero
 viewers the site cuts the stream."""
-import random
+import time
 
 SIDE = {"Father": "left", "Mother": "up", "Child": "right"}
 RULE = {"Father": "still", "Mother": "hide", "Child": "eyes"}
@@ -36,10 +36,26 @@ NAMES = {"Father": ("THE FATHER", "الأب"), "Mother": ("THE MOTHER", "الأ�
 FACE = (88, 0, 0, 180)     # where the doll that caught you stands: between the chair and the desk
 
 
+class Rng:
+    """A tiny random source, so the browser copy of these rules gives the very same night for the same seed."""
+    def __init__(self, seed=None):
+        self.s = (int(time.time() * 1000) if seed is None else int(seed)) % 2147483646 + 1
+
+    def next(self):
+        self.s = self.s * 48271 % 2147483647
+        return self.s / 2147483647
+
+    def uniform(self, a, b):
+        return a + (b - a) * self.next()
+
+    def choice(self, seq):
+        return seq[int(self.next() * len(seq))]
+
+
 class Night:
     def __init__(self, L, night=1, seed=None):
         self.L, self.n, self.cfg = L, night, NIGHTS[night]
-        self.rng = random.Random(seed)
+        self.rng = Rng(seed)
         self.t, self.power, self.crowd, self.needless, self.over = 0.0, 100.0, 50.0, 0.0, ""
         self.dolls = {d: dict(step=0, timer=self.wait() + 5, here=False, t=0.0) for d in self.cfg["dolls"]}
         self.sent, self.chat_in, self.visits = {}, 6.0, 0
