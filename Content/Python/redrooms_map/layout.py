@@ -21,7 +21,21 @@ COLORS = {
     "wood": (.33, .20, .11), "red": (.45, .03, .03), "gold": (.75, .52, .10), "pearl": (.85, .80, .80),
     "pink": (.85, .35, .50), "blue": (.20, .50, .85), "yellow": (.90, .72, .12), "green": (.15, .50, .25),
     "black": (.03, .03, .03), "screen": (.10, .16, .22), "cream": (.62, .56, .44), "wet": (.13, .16, .17),
+    "redwall": (.30, .05, .05), "redcloth": (.42, .02, .02), "trim": (.12, .12, .13), "checker": (.50, .42, .32), "hazard": (.85, .62, .05),
+    "lamp_red": (1, .10, .05), "lamp_warm": (1, .72, .40), "lamp_sick": (.85, .9, .45), "lamp_cold": (.5, .7, 1),
+    "glow_screen": (.10, .22, .34), "glow_window": (.9, .6, .25),
 }
+# material -> (surface picture, its size in cm, roughness, metal, glow)
+SURFACE = {
+    "concrete": ("concrete", 300, .9, 0, 0), "plaster": ("plaster", 350, .9, 0, 0), "tile": ("tile", 160, .35, 0, 0), "steel": ("metal", 250, .45, .8, 0),
+    "wood": ("wood", 220, .7, 0, 0), "cream": ("plaster", 400, .8, 0, 0), "wet": ("concrete", 260, .2, 0, 0), "redwall": ("plaster", 350, .85, 0, 0),
+    "redcloth": ("cloth", 160, .95, 0, 0), "trim": ("metal", 200, .5, .6, 0), "checker": ("checker", 400, .4, 0, 0), "hazard": ("hazard", 80, .7, 0, 0),
+    "gold": ("plain", 200, .3, .9, 0), "green": ("plain", 200, .6, 0, 0),
+    "lamp_red": ("plain", 200, .5, 0, 12), "lamp_warm": ("plain", 200, .5, 0, 12), "lamp_sick": ("plain", 200, .5, 0, 10), "lamp_cold": ("plain", 200, .5, 0, 12),
+    "glow_screen": ("plain", 200, .2, 0, 2.5), "glow_window": ("plain", 200, .3, 0, 3),
+}
+for _c in COLORS:
+    SURFACE.setdefault(_c, ("plain", 200, .5, 0, 0))
 
 
 def room(name, x0, y0, x1, y1, z, h, wall, floor):
@@ -58,9 +72,9 @@ room("Bathroom", -175, 600, 175, 1050, 0, 280, "tile", "tile")                 #
 room("Vent", 450, -400, 770, 400, 180, 130, "steel", "steel")
 room("Stairs", -200, -1800, 200, -600, 0, 770, "concrete", "concrete")
 room("Backstage", -600, -2600, 600, -1800, F, 420, "concrete", "wood")
-room("Stage", -800, -4200, 600, -2600, F, 520, "red", "wood")
+room("Stage", -800, -4200, 600, -2600, F, 520, "redwall", "wood")
 room("Tunnel", 600, -4200, 1100, 1200, F, 400, "concrete", "concrete")
-room("Station", 1100, -4200, 2500, -2300, F, 520, "cream", "green")
+room("Station", 1100, -4200, 2500, -2300, F, 520, "cream", "checker")
 room("Maintenance", -400, 500, 600, 1200, F, 340, "steel", "wet")
 room("Workshop", -600, -400, 600, 500, F, 340, "wood", "concrete")
 
@@ -221,7 +235,7 @@ light(R, -150, 300, 290, "warm", 220, 700)
 # ------------------------------------------------------------------ the seven cameras
 camera("CAM1_Stage", "Stage", (-560, -3900, 330), (-80, -2850, 170), 58)
 camera("CAM2_Station", "Station", (2380, -3700, 400), (1600, -2950, 60), 80)
-camera("CAM3_Tunnel", "Tunnel", (1060, -2560, 340), (760, -1500, 80), 90)
+camera("CAM3_Tunnel", "Tunnel", (985, -2345, 345), (800, -1650, 70), 80)
 camera("CAM4_Backstage", "Backstage", (560, -1840, 360), (-250, -2330, 80), 95)
 camera("CAM5_Maintenance", "Maintenance", (555, 545, 300), (-60, 930, 40), 95)
 camera("CAM6_Stairs", "Stairs", (-165, -640, 285), (40, -1000, 90), 95)
@@ -280,3 +294,8 @@ def walls(name):
 for _o in OPENINGS:
     if _o["room"] == "Vent":
         _o["sill"] = 220 - 180
+
+
+from . import details as _details  # noqa: E402,F401  (adds its pieces to PIECES)
+
+TEXTS = _details.TEXTS

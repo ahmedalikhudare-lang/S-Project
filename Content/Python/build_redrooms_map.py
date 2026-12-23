@@ -3,19 +3,21 @@
 In the editor: Tools > Execute Python Script > this file. (Needs the "Python Editor Script Plugin".)
 It never opens or changes MainRoom for writing. Running it again removes only what it built itself.
 """
-import importlib
 import os
 import sys
 
 import unreal
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from redrooms_map import layout as L  # noqa: E402
 
-importlib.reload(L)
+for _m in [m for m in sys.modules if m.startswith("redrooms_map")]:
+    del sys.modules[_m]   # so changed numbers are read again
+from redrooms_map import layout as L  # noqa: E402
 
 LEVEL = "/Game/RedRooms/Maps/L_Factory_Greybox"
 MATS = "/Game/RedRooms/Materials/Greybox"
+PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Tools", "map_textures")
+MESH, MAT = {}, {}
 TAG = "RR_GREYBOX"
 DOLL_COLORS = {"Father": "red", "Mother": "pink", "Child": "blue"}
 LIGHT_COLORS = {"red": (255, 40, 25), "warm": (255, 190, 120), "sick": (215, 225, 120), "blue_cold": (120, 165, 255)}
@@ -34,15 +36,79 @@ def spawn(cls, name, folder, p, rot=(0, 0, 0), tags=()):
     return a
 
 
-def material(name):
-    path = MATS + "/MI_GB_" + name
+def pictures():
+    """Brings the surface pictures into the project once."""
+    tasks = []
+    for kind in sorted({v[0] for v in L.SURFACE.values()}):
+        if assets.does_asset_exist(MATS + "/T_GB_" + kind):
+            continue
+        t = unreal.AssetImportTask()
+        for k, v in dict(filename=os.path.normpath(os.path.join(PICTURES, kind + ".png")), destination_path=MATS,
+                         destination_name="T_GB_" + kind, automated=True, replace_existing=True, save=True).items():
+            t.set_editor_property(k, v)
+        tasks.append(t)
+    if tasks:
+        unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks(tasks)
+
+
+def master():
+    """One material for the whole map: a picture laid over the world by position, times a colour."""
+    path = MATS + "/M_GB_Surface"
     if assets.does_asset_exist(path):
         return assets.load_asset(path)
-    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        "MI_GB_" + name, MATS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    m = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_GB_Surface", MATS, unreal.Material, unreal.MaterialFactoryNew())
+    lib, ok = unreal.MaterialEditingLibrary, []
+
+    def node(cls, x, y, **props):
+        e = lib.create_material_expression(m, cls, x, y)
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def join(a, b, pin):
+        ok.append(lib.connect_material_expressions(a, "", b, pin))
+
+    pins = []
+    for n in ("P", "N", "Size"):
+        i = unreal.CustomInput()
+        i.set_editor_property("input_name", n)
+        pins.append(i)
+    uv = node(unreal.MaterialExpressionCustom, -700, 0, inputs=pins, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT2,
+              code="float3 a = abs(N); float2 u = (a.z > a.x && a.z > a.y) ? P.yx : ((a.x > a.y) ? float2(P.y, -P.z) : float2(P.x, -P.z)); return u / Size;")
+    join(node(unreal.MaterialExpressionWorldPosition, -1000, -100), uv, "P")
+    join(node(unreal.MaterialExpressionVertexNormalWS, -1000, 0), uv, "N")
+    join(node(unreal.MaterialExpressionScalarParameter, -1000, 100, parameter_name="Size", default_value=200.0), uv, "Size")
+    tex = node(unreal.MaterialExpressionTextureSampleParameter2D, -450, 0, parameter_name="Surface", texture=assets.load_asset(MATS + "/T_GB_plain"))
+    join(uv, tex, "UVs")
+    color = node(unreal.MaterialExpressionVectorParameter, -450, -250, parameter_name="Color", default_value=unreal.LinearColor(.5, .5, .5, 1))
+    base, glow = node(unreal.MaterialExpressionMultiply, -150, -100), node(unreal.MaterialExpressionMultiply, -150, 300)
+    join(tex, base, "A")
+    join(color, base, "B")
+    join(color, glow, "A")
+    join(node(unreal.MaterialExpressionScalarParameter, -450, 350, parameter_name="Glow", default_value=0.0), glow, "B")
+    P = unreal.MaterialProperty
+    ok.append(lib.connect_material_property(base, "", P.MP_BASE_COLOR))
+    ok.append(lib.connect_material_property(glow, "", P.MP_EMISSIVE_COLOR))
+    for i, (n, d, prop) in enumerate((("Rough", .8, P.MP_ROUGHNESS), ("Metal", 0.0, P.MP_METALLIC))):
+        ok.append(lib.connect_material_property(node(unreal.MaterialExpressionScalarParameter, -450, 480 + 120 * i, parameter_name=n, default_value=d), "", prop))
+    lib.recompile_material(m)
+    if not all(ok):
+        unreal.log_warning("RED ROOMS: a surface connection failed (%s); some surfaces may look plain" % ok)
+    assets.save_loaded_asset(m)
+    return m
+
+
+def material(name, parent):
+    path = MATS + "/MI_GB_" + name
     lib = unreal.MaterialEditingLibrary
-    lib.set_material_instance_parent(m, unreal.load_asset("/Engine/BasicShapes/BasicShapeMaterial"))
+    m = assets.load_asset(path) if assets.does_asset_exist(path) else unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        "MI_GB_" + name, MATS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    kind, size, rough, metal, glow = L.SURFACE[name]
+    lib.set_material_instance_parent(m, parent)
     lib.set_material_instance_vector_parameter_value(m, "Color", unreal.LinearColor(*L.COLORS[name], 1.0))
+    lib.set_material_instance_texture_parameter_value(m, "Surface", assets.load_asset(MATS + "/T_GB_" + kind))
+    for k, v in (("Size", size), ("Rough", rough), ("Metal", metal), ("Glow", glow)):
+        lib.set_material_instance_scalar_parameter_value(m, k, float(v))
     lib.update_material_instance(m)
     assets.save_loaded_asset(m)
     return m
@@ -80,6 +146,30 @@ def lamp(i, d):
     c.set_cast_shadows(spot)      # one shadow light in the whole map keeps it cheap
 
 
+def text(d):
+    a = spawn(unreal.TextRenderActor, "%s_%s" % (d["room"], d["name"]), d["room"] + "/Signs", d["p"], (0, d["yaw"], 0))
+    c = a.text_render
+    c.set_text(d["text"])
+    c.set_world_size(d["size"])
+    c.set_text_render_color(unreal.Color(r=d["color"][0], g=d["color"][1], b=d["color"][2], a=255))
+    c.set_horizontal_alignment(unreal.HorizTextAligment.EHTA_CENTER)
+    c.set_vertical_alignment(unreal.VerticalTextAligment.EVRTA_TEXT_CENTER)
+
+
+def mood():
+    """A thin dark haze and darker picture edges. No Lumen, no volumetrics."""
+    c = spawn(unreal.ExponentialHeightFog, "Haze", "Mood", (0, 0, 0)).get_editor_property("component")
+    c.set_fog_density(0.03)
+    c.set_fog_inscattering_color(unreal.LinearColor(.012, .014, .018, 1))
+    v = spawn(unreal.PostProcessVolume, "Look", "Mood", (0, 0, 0))
+    v.set_editor_property("unbound", True)
+    look = v.get_editor_property("settings")
+    for k, x in (("vignette_intensity", .7), ("film_grain_intensity", .3)):
+        look.set_editor_property("override_" + k, True)
+        look.set_editor_property(k, x)
+    v.set_editor_property("settings", look)
+
+
 def open_level():
     """Opens the grey-box level. Stops when any level has unsaved work, so nothing of the owner's is lost."""
     dirty = unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()
@@ -113,6 +203,9 @@ def build():
         task.enter_progress_frame(1, "Lights")
         for i, d in enumerate(L.LIGHTS):
             lamp(i + 1, d)
+        for d in L.TEXTS:
+            text(d)
+        mood()
         task.enter_progress_frame(1, "Cameras")
         for c in L.CAMERAS:
             a = spawn(unreal.CameraActor, c["name"], "Cameras", c["p"], look_rotation(c["p"], c["look"]), ("RR_CAMERA", c["name"]))
@@ -136,11 +229,20 @@ def build():
         spawn(unreal.PlayerStart, "Start_Studio", "Studio", L.PLAYER["p"], (0, L.PLAYER["yaw"], 0))
 
 
-open_level()
-MESH = {n: unreal.load_asset("/Engine/BasicShapes/" + n) for n in ("Cube", "Cylinder", "Sphere", "Cone")}
-MAT = {n: material(n) for n in L.COLORS}
-build()
-made = [a for a in actors.get_all_level_actors() if a.actor_has_tag(TAG)]
-if not levels.save_current_level():
-    unreal.log_error("RED ROOMS: the level was built but not saved. Press Ctrl+S.")
-unreal.log("RED ROOMS: %d actors in %s" % (len(made), LEVEL))
+def main():
+    open_level()
+    MESH.update({n: unreal.load_asset("/Engine/BasicShapes/" + n) for n in ("Cube", "Cylinder", "Sphere", "Cone")})
+    pictures()
+    parent = master()
+    MAT.update({n: material(n, parent) for n in L.COLORS})
+    build()
+    made = [a for a in actors.get_all_level_actors() if a.actor_has_tag(TAG)]
+    saved = levels.save_current_level()
+    if not saved:
+        unreal.log_error("RED ROOMS: the level was built but not saved. Press Ctrl+S.")
+    unreal.log("RED ROOMS: %d actors in %s" % (len(made), LEVEL))
+    return len(made), saved
+
+
+if __name__ == "__main__":
+    main()

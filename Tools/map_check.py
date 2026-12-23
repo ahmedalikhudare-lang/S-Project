@@ -2,6 +2,7 @@
 import math
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from collections import deque
 
 import numpy as np
@@ -49,6 +50,8 @@ def hits(p, half, height, step=0):
 
 # rooms must not run into each other
 names = list(L.ROOMS)
+labels = [p["room"] + "/" + p["name"] for p in L.PIECES]
+check(len(set(labels)) == len(labels), "every piece has its own name")
 for i, a in enumerate(names):
     for b in names[i + 1:]:
         A, B = L.ROOMS[a], L.ROOMS[b]
@@ -120,6 +123,10 @@ check(all(reached(*p) for p in L.CHASE), "the chase path can be walked, %.0f m" 
 LO = np.array([[c[i] - s[i] / 2 for i in range(3)] for _, c, s, _ in seen])
 HI = np.array([[c[i] + s[i] / 2 for i in range(3)] for _, c, s, _ in seen])
 COL = np.array([L.COLORS[c] for *_, c in seen])
+MAT = [c for *_, c in seen]
+KINDS = sorted({v[0] for v in L.SURFACE.values()})
+TEX = np.stack([np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "map_textures", k + ".png")).convert("L")) / 255.0 for k in KINDS])
+LC = {"red": (1, .16, .1), "warm": (1, .75, .47), "sick": (.84, .88, .47), "blue_cold": (.47, .65, 1)}
 DC = {"Father": (.7, .05, .05), "Mother": (.95, .6, .75), "Child": (.2, .6, 1)}
 
 
@@ -147,7 +154,7 @@ def shot(cam, W=320, H=180):
     d[np.abs(d) < 1e-6] = 1e-6
     bl, bh, bc = [LO], [HI], [COL]
     first = len(LO)
-    who = []
+    who, notes = [], []
     for doll, nodes in L.DOLLS.items():
         for place, p, yaw in nodes:
             if place == cam["name"]:
@@ -158,21 +165,43 @@ def shot(cam, W=320, H=180):
                 who.append(doll)
     bl, bh, bc = np.vstack(bl), np.vstack(bh), np.vstack(bc)
     t = np.empty(len(d)); i = np.empty(len(d), int); ax = np.empty(len(d), int)
-    for a in range(0, len(d), 8192):
-        t[a:a + 8192], i[a:a + 8192], ax[a:a + 8192] = cast(o, d[a:a + 8192], bl, bh)
+    for a in range(0, len(d), 4096):
+        t[a:a + 4096], i[a:a + 4096], ax[a:a + 4096] = cast(o, d[a:a + 4096], bl, bh)
     for n, doll in enumerate(who):
         share = float((i == first + n).mean())
-        check(share > .008, "%s sees %s (%.1f%% of the picture)" % (cam["name"], doll, share * 100))
-    c = bc[i] * np.array([.75, .9, 1.15])[ax][:, None] * (1.25 / (1 + t / 1500))[:, None] + .03
-    im = Image.fromarray((np.clip(c, 0, 1) ** .6 * 255).astype("uint8").reshape(H, W, 3))
+        notes.append((share > .008, "%s sees %s (%.1f%% of the picture)" % (cam["name"], doll, share * 100)))
+    c = bc[i].copy()
+    pos = o + d * t[:, None]
+    nrm = np.zeros_like(d)
+    nrm[np.arange(len(d)), ax] = -np.sign(d[np.arange(len(d)), ax])
+    mats = MAT + ["pearl"] * len(who)
+    kind = np.array([KINDS.index(L.SURFACE[m][0]) for m in mats])[i]
+    size = np.array([L.SURFACE[m][1] for m in mats])[i]
+    glow = np.array([L.SURFACE[m][4] for m in mats])[i]
+    uv = np.where((ax == 2)[:, None], pos[:, [1, 0]], np.where((ax == 0)[:, None], pos[:, [1, 2]], pos[:, [0, 2]])) / size[:, None]
+    c *= TEX[kind, (uv[:, 1] * 512).astype(int) % 512, (uv[:, 0] * 512).astype(int) % 512][:, None]
+    lit = np.full_like(c, .035)
+    room = L.ROOMS[cam["room"]]
+    for l in L.LIGHTS:
+        v = np.array(l["p"]) - pos
+        dist = np.linalg.norm(v, axis=1)
+        k = np.clip((nrm * v).sum(1) / np.maximum(dist, 1), 0, 1) * np.clip(1 - (dist / l["radius"]) ** 4, 0, 1) ** 2 / (1 + (dist / 130) ** 2)
+        lit += np.outer(k * l["power"] / 160, LC[l["color"]]) * (l["room"] == cam["room"] or dist.min() < 0)
+    c = c * lit + bc[i] * (glow > 0)[:, None] * .9
+    im = Image.fromarray((np.clip(c / (c + .55) * 1.6, 0, 1) ** .55 * 255).astype("uint8").reshape(H, W, 3))
     ImageDraw.Draw(im).text((6, 4), cam["name"], fill="white")
-    return im
+    return im, notes
 
 
-sheet = Image.new("RGB", (320 * 3, 180 * 3))
-cams = L.CAMERAS + [dict(name="Studio chair", p=(20, 0, 125), look=(300, 0, 140), fov=100)]
-for n, cam in enumerate(cams):
-    sheet.paste(shot(cam), (320 * (n % 3), 180 * (n // 3)))
+W, H = 360, 202
+sheet = Image.new("RGB", (W * 3, H * 3))
+cams = L.CAMERAS + [dict(name="Studio chair", room="Studio", p=(20, 0, 125), look=(300, 0, 140), fov=100),
+                    dict(name="Studio left and back", room="Studio", p=(380, 520, 170), look=(-300, -400, 110), fov=95)]
+with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
+    for n, (im, notes) in enumerate(pool.map(shot, cams, [W] * len(cams), [H] * len(cams))):
+        sheet.paste(im, (W * (n % 3), H * (n // 3)))
+        for ok, text in notes:
+            check(ok, text)
 sheet.save(os.path.join(OUT, "map_cameras.png"))
 
 K = 0.2

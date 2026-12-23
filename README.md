@@ -4,7 +4,10 @@ A professional psychological horror game project developed in Unreal Engine 5, f
 
 ## وش في هذا الريبو
 
-الملفات مرتبة مثل مجلد مشروع Unreal: انسخ `Plugins` و`Content` و`Tools` داخل `D:\fivenightatdarkweb 5.8\fnadw`.
+**للماب:** نزّل الريبو كملف ZIP، فك الضغط، واضغط مرتين على `BuildMap.bat`. ينسخ اللي يحتاجه للمشروع، ويفتح Unreal، ويبني الماب لحاله.
+لو المشروع مو في `D:\fivenightatdarkweb 5.8\fnadw` اسحب مجلده وافلته على الملف.
+
+لا تنسخ مجلد `Plugins` إلا إذا Visual Studio مثبت، لأن المشروع ما يفتح بدونه.
 
 | الجزء | وش يسوي |
 |---|---|
@@ -17,12 +20,10 @@ A professional psychological horror game project developed in Unreal Engine 5, f
 أهم رقم `fps`: المطلوب 25 أو أكثر.
 
 ### 2. الماب
-1. احفظ شغلك بـ Ctrl+S (السكربت يرفض يشتغل لو فيه مستوى ما انحفظ).
-2. فعّل `Python Editor Script Plugin` من Edit > Plugins.
-3. Tools > Execute Python Script > `Content/Python/build_redrooms_map.py`.
+`BuildMap.bat` يسوي كل شي. وبعدها، لإعادة البناء من داخل المحرر: Tools > Build RED ROOMS map (يحتاج `Python Editor Script Plugin` مفعّل، ويرفض لو فيه مستوى ما انحفظ).
 
 السكربت ما يلمس `MainRoom`. إعادة تشغيله تمسح القطع اللي بناها هو بس، يعني أي تعديل يدوي على قطعه يضيع.
-القياسات كلها في `Content/Python/redrooms_map/layout.py`. وبعد أي تعديل فيها: `python Tools/map_check.py <مجلد>` (يحتاج numpy وPillow).
+القياسات في `Content/Python/redrooms_map/layout.py`، والأغراض واللوحات في `details.py`. وبعد أي تعديل فيها: `python Tools/map_check.py <مجلد>` (يحتاج numpy وPillow).
 
 الوسوم (Tags) للبرمجة: `RR_CAMERA` للكاميرات، `RR_NODE` مع اسم الدمية و`Step0..3` لأماكن الدمى، `RR_DOLL` للدمى، `RR_CHASE` لطريق المطاردة.
 
