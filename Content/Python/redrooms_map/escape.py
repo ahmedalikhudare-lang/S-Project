@@ -8,6 +8,7 @@ from .bigfactory import BIG_TEXTS, deco, giant, words
 box, light, room, opening, F, T = L.box, L.light, L.room, L.opening, L.F, L.T
 WIDTH = {"Hall": 340, "Vent": 170, "Room": 1000}      # outside width; the walls stand inside it
 HEIGHT = {"Hall": 300, "Vent": 125, "Room": 380}
+RUNS, DEADENDS = {}, []      # the legs of each run; the last metres of each lying branch
 ESCAPE = []      # (x, y, z, kind) in walking order, for a chaser to follow
 ROUTE = ["Tunnel", "Service", "ToyStore", "ToyTown", "Avenue", "Lobby", "Offices", "Cafeteria"]   # every place in walking order
 
@@ -44,7 +45,7 @@ for a, b in GATED:
 
 
 # ------------------------------------------------------------------ corridors
-def run(tag, z, start, legs, first, side):
+def run(tag, z, start, legs, first, side, traps=()):
     """Builds a chain of corridors along straight legs. `first` is the place it leaves, through its wall `side`."""
     made, p, back = [], start, 0
     for i, (kind, q) in enumerate(legs):
@@ -75,10 +76,39 @@ def run(tag, z, start, legs, first, side):
         ESCAPE.append((p[0], p[1], z, kind))
         p, back = q, (w / 2 if turn else 0)
     ESCAPE.append((p[0], p[1], z, legs[-1][0]))
+    RUNS[tag] = made
+    for i in traps:
+        branch(tag, z, made[i], made[i + 1]["kind"], i)
     for i, m in enumerate(made):
         dress(m, i)
     ROUTE.extend(m["name"] for m in made)
     return made
+
+
+def branch(tag, z, m, kind, i):
+    """A dead end opposite the real turn. The arrow at this corner then points into it."""
+    if not m["turn"] or "Room" in (m["kind"], kind):
+        return
+    (tx, ty), q, w, h, far = m["turn"], m["end"], WIDTH[kind], HEIGHT[kind], 850
+    a = (q[0] - tx * m["w"] / 2, q[1] - ty * m["w"] / 2)
+    b = (a[0] - tx * far, a[1] - ty * far)
+    x0, y0, x1, y1 = min(a[0], b[0]) - w / 2 * abs(ty), min(a[1], b[1]) - w / 2 * abs(tx), max(a[0], b[0]) + w / 2 * abs(ty), max(a[1], b[1]) + w / 2 * abs(tx)
+    for r in L.ROOMS.values():
+        if min(x1, r["x1"]) > max(x0, r["x0"]) and min(y1, r["y1"]) > max(y0, r["y0"]) and min(z + h, r["z"] + r["h"]) > max(z, r["z"]) - 40:
+            return
+    name = "%s_%02d_Trap" % (tag, i + 1)
+    room(name, x0, y0, x1, y1, z, h, "steel" if kind == "Vent" else "redwall", "steel" if kind == "Vent" else "wet")
+    side = ("-" if m["out"][0] == "+" else "+") + m["out"][1]
+    opening((m["name"], name), side, q[1] if side[1] == "x" else q[0], min(w, m["w"]) - 2 * T, min(h, m["h"]) - 5)
+    m["trap"] = True
+    e = (b[0] + tx * 130, b[1] + ty * 130)
+    DEADENDS.append(dict(room=name, x0=min(e[0], b[0]) - w / 2 * abs(ty) - 130 * abs(tx), y0=min(e[1], b[1]) - w / 2 * abs(tx) - 130 * abs(ty),
+                         x1=max(e[0], b[0]) + w / 2 * abs(ty) + 130 * abs(tx), y1=max(e[1], b[1]) + w / 2 * abs(tx) + 130 * abs(ty), z=z))
+    c = (b[0] + tx * 60, b[1] + ty * 60)
+    box(name, "Biter", c[0], c[1], 0, 60, 60, min(h - 20, 150), "black", solid=False)
+    for k in (-1, 1):
+        box(name, "BiterEye_%d" % k, c[0] + tx * 32 + 13 * k * abs(ty), c[1] + ty * 32 + 13 * k * abs(tx), min(h - 55, 110), 10, 10, 12, "lamp_red", "Sphere", solid=False)
+    light(name, b[0] + tx * 330, b[1] + ty * 330, h - 25, "red", 150, 520)
 
 
 def dress(m, i):
@@ -96,7 +126,7 @@ def dress(m, i):
 
     # an arrow on the wall in front of you: which way the corridor turns
     if m["turn"]:
-        right = dx * m["turn"][1] - dy * m["turn"][0] > 0
+        right = (dx * m["turn"][1] - dy * m["turn"][0] > 0) != bool(m.get("trap"))      # at a dead end the arrow lies
         s = long - T - 4
         words(rm, "Arrow", ">>>" if right else "<<<", ax + dx * s, ay + dy * s, 62 if m["kind"] == "Vent" else 170,
               {(1, 0): 180, (-1, 0): 0, (0, 1): -90, (0, -1): 90}[(dx, dy)], 34 if m["kind"] == "Vent" else 95, (255, 60, 40))
@@ -172,7 +202,7 @@ under = run("Esc1", 0.0, (600, low), [
     ("Room", (6500, -9000)), ("Hall", (8000, -9000)), ("Hall", (8000, -6000)), ("Vent", (9600, -6000)), ("Vent", (9600, -7600)),
     ("Vent", (10900, -7600)), ("Hall", (10900, -4200)), ("Hall", (12500, -4200)), ("Room", (13900, -4200)), ("Vent", (15000, -4200)),
     ("Vent", (15000, -6800)), ("Hall", (16800, -6800)), ("Hall", (16800, -9600)), ("Hall", (18600, -9600)), ("Vent", (18600, -7000)),
-    ("Vent", (20500, -7000))], "EscapeDown", "+x")
+    ("Vent", (20500, -7000))], "EscapeDown", "+x", traps=(0, 4, 7, 11, 15, 17, 18))
 up_top = -7000 - 200 - 700 - 220
 low2 = stairs("EscapeUp", 20500, 20900, up_top, 1, "-x")
 assert abs(low2 + 7000) < 1, low2
@@ -211,7 +241,7 @@ D = -1400.0
 last = run("Esc2", D, (14500, -1900), [
     ("Vent", (13300, -1900)), ("Vent", (13300, -400)), ("Hall", (11600, -400)), ("Hall", (11600, -2600)), ("Vent", (10000, -2600)),
     ("Hall", (10000, 400)), ("Room", (10000, 1700)), ("Hall", (10000, 2900)), ("Hall", (8200, 2900)), ("Vent", (8200, 900)),
-    ("Vent", (6800, 900)), ("Hall", (6800, -1500)), ("Hall", (5000, -1500)), ("Room", (3700, -1500))], "Graveyard", "-x")
+    ("Vent", (6800, 900)), ("Hall", (6800, -1500)), ("Hall", (5000, -1500)), ("Room", (3700, -1500))], "Graveyard", "-x", traps=(1, 3, 8, 10, 11))
 R = "Esc2_07_Room"      # heads on shelves
 for k in (-1, 1):
     for i in range(3):

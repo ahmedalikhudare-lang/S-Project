@@ -19,7 +19,7 @@ MATS = "/Game/RedRooms/Materials/Greybox"
 PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Tools", "map_textures")
 MESH, MAT = {}, {}
 TAG = "RR_GREYBOX"
-LIGHT_COLORS = {"red": (255, 40, 25), "warm": (255, 190, 120), "sick": (215, 225, 120), "blue_cold": (120, 165, 255)}
+LIGHT_COLORS = dict({"red": (255, 40, 25), "warm": (255, 190, 120), "sick": (215, 225, 120), "blue_cold": (120, 165, 255)}, **L.PLAY.LIGHT_COLORS)
 
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 levels = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
@@ -113,7 +113,7 @@ def material(name, parent):
     return m
 
 
-def block(name, folder, c, s, color, shape="Cube", rot=(0, 0, 0), solid=True, movable=False, tags=()):
+def block(name, folder, c, s, color, shape="Cube", rot=(0, 0, 0), solid=True, movable=False, tags=(), hidden=False):
     a = spawn(unreal.StaticMeshActor, name, folder, c, rot, tags)
     comp = a.static_mesh_component
     if movable:
@@ -123,6 +123,8 @@ def block(name, folder, c, s, color, shape="Cube", rot=(0, 0, 0), solid=True, mo
     a.set_actor_scale3d(unreal.Vector(s[0] / 100.0, s[1] / 100.0, s[2] / 100.0))
     if not solid:
         comp.set_collision_enabled(unreal.CollisionEnabled.NO_COLLISION)
+    if hidden:      # an unseen wall: it stops the player in the game and is only drawn in the editor
+        comp.set_hidden_in_game(True)
     return a
 
 
@@ -194,15 +196,22 @@ def open_level():
 def build():
     with unreal.ScopedSlowTask(len(L.ROOMS) + 3, "Building the RED ROOMS map") as task:
         task.make_dialog(False)
+        roots, keep = {}, unreal.AttachmentRule.KEEP_WORLD
         for name in L.ROOMS:
             task.enter_progress_frame(1, name)
             for part, c, s, color in L.walls(name):
                 block("%s_%s" % (name, part), name + "/Shell", c, s, color)
             for p in L.PIECES:
                 if p["room"] == name:
-                    block("%s_%s" % (name, p["name"]), name + "/Props", p["c"], p["s"], p["color"], p["shape"],
-                          (p["rot"][0], p["rot"][1], -p["rot"][2]), p["solid"],
-                          tags=("RR_GATE",) if p["name"].startswith("Shut_") else ())
+                    ident = p.get("dyn")
+                    a = block("%s_%s" % (name, p["name"]), name + ("/Play" if ident else "/Props"), p["c"], p["s"], p["color"], p["shape"],
+                              (p["rot"][0], p["rot"][1], -p["rot"][2]), p["solid"], movable=bool(ident), hidden=p.get("hidden", False),
+                              tags=("RR_GATE",) if p["name"].startswith("Shut_") else ())
+                    if ident:       # things that move in play hang on one root each; the game moves the root
+                        if ident not in roots:
+                            roots[ident] = spawn(unreal.StaticMeshActor, "MOVE_" + ident, "Play", L.PLAY.DYN[ident], tags=("RR_DYN", "D:" + ident))
+                            roots[ident].static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+                        a.attach_to_actor(roots[ident], "", keep, keep, keep, False)
         task.enter_progress_frame(1, "Lights")
         for i, d in enumerate(L.LIGHTS):
             lamp(i + 1, d)
@@ -231,6 +240,25 @@ def build():
         for i, (x, y, z, kind) in enumerate(L.ESCAPE):
             spawn(unreal.TargetPoint, "Escape_%02d_%s" % (i, kind), "Escape", (x, y, z), tags=("RR_ESCAPE", "Step%d" % i, kind))
         spawn(unreal.PlayerStart, "Start_Studio", "Studio", L.PLAYER["p"], (0, L.PLAYER["yaw"], 0))
+        player()
+
+
+def player():
+    """The one who walks: a plain Character that redrooms_play.py drives. Nothing here needs a Blueprint or C++."""
+    try:
+        x, y, z, yaw = L.PLAY.START
+        a = spawn(unreal.Character, "RR_Player", "Play", (x, y, z + 92), (0, yaw, 0), ("RR_PLAYER",))
+        a.set_editor_property("auto_possess_player", unreal.AutoReceiveInput.PLAYER0)
+        move = a.character_movement
+        for k, v in (("max_walk_speed", 480.0), ("max_walk_speed_crouched", 240.0), ("jump_z_velocity", 400.0), ("air_control", .6)):
+            move.set_editor_property(k, v)
+        nav = move.get_editor_property("nav_agent_props")
+        nav.set_editor_property("can_crouch", True)
+        move.set_editor_property("nav_agent_props", nav)
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        world.get_world_settings().set_editor_property("default_game_mode", unreal.GameModeBase)
+    except Exception as error:
+        unreal.log_warning("RED ROOMS: the map is built, but the player could not be set up (%r)" % error)
 
 
 def main():

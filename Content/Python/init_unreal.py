@@ -41,6 +41,10 @@ def _build_once():
 
 
 try:
+    import redrooms_play  # noqa: F401  (the rules run by themselves whenever the factory level is played)
+except Exception as _error:
+    unreal.log_warning("RED ROOMS play: %s" % _error)
+try:
     _menu()
 except Exception as _error:
     unreal.log_warning("RED ROOMS menu: %s" % _error)

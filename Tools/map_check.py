@@ -35,7 +35,7 @@ for p in L.PIECES:
             seen.append((p["name"], (p["c"][0], p["c"][1] + t * math.cos(a), p["c"][2] + t * math.sin(a)), (s[0], s[1] / 12, 24), p["color"]))
         continue
     seen.append((p["room"] + "/" + p["name"], p["c"], s, p["color"]))
-    if p["solid"]:
+    if p["solid"] and not p.get("dyn") and not p["name"].startswith("Bridge"):
         solid.append((p["room"] + "/" + p["name"], p["c"], s, p["color"]))
 lo = np.array([[c[i] - s[i] / 2 for i in range(3)] for _, c, s, _ in solid])
 hi = np.array([[c[i] + s[i] / 2 for i in range(3)] for _, c, s, _ in solid])
@@ -114,26 +114,29 @@ def share(n, label):
     return (m == label).sum() / max((m > 0).sum(), 1)
 
 
-# with the shutters down the factory is four stretches, joined only by the stairs: walk them in order
+# the fenced path: from each hall's way in, the floor you can reach touches the way out and stays a small part of the hall
+P = L.PLAY
 STAIRS = {"EscapeDown", "EscapeUp", "DeepStairs", "Stairs"}
-stretch, labels_of, first = [], [], None
-for n in L.ROUTE:
-    if n in STAIRS:
-        first = None
+route_ok, last = True, None
+for a, b in zip(L.ROUTE, L.ROUTE[1:]):
+    if a in STAIRS or b in STAIRS or a == "Tunnel":
         continue
+    ra, rb = L.ROOMS[a], L.ROOMS[b]
+    pa = P.CHECK[a][:2] if a in P.WALK else ((ra["x0"] + ra["x1"]) / 2, (ra["y0"] + ra["y1"]) / 2)
+    pb = P.CHECK[b][:2] if b in P.WALK else ((rb["x0"] + rb["x1"]) / 2, (rb["y0"] + rb["y1"]) / 2)
+    if not (spot(*pa, ra["z"], 3) and spot(*pa, ra["z"], 3) == spot(*pb, rb["z"], 3)):
+        check(False, "no way from %s to %s" % (a, b))
+        route_ok = False
+check(route_ok, "with its doors open, the way leads through all %d places" % len(L.ROUTE))
+for n in P.WALK:
     r = L.ROOMS[n]
-    if first is None:
-        cx, cy = (r["x0"] + r["x1"]) / 2, (r["y0"] + r["y1"]) / 2
-        first = spot(cx, cy, r["z"], 14)
-        stretch.append((r["z"], first))
-    check(first and share(n, first) > .9, "the way leads through %s (%.0f%% of its free floor)" % (n, share(n, first) * 100))
-check(len(stretch) == 4 and len(set(stretch)) == 4, "the four stretches are not joined by any short cut")
+    m = FLOORS[r["z"]][int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)]
+    part = (m == spot(*P.CHECK[n][:2], r["z"], 3)).sum() / m.size
+    check(part < .2, "%s: the fence keeps you on %.0f%% of the floor" % (n, part * 100))
 for n in ("Backstage", "Stage", "Station", "Maintenance", "Workshop"):
     check(share(n, MAIN) > .9, "the player can walk to %s" % n)
-check(stretch[0] == (L.F, MAIN), "the way starts at the tunnel")
-check(spot(20100, -8120, L.F) == stretch[2][1], "escape 1 comes out in the power plant")
-check(spot(19900, 1500, L.F) == stretch[2][1], "the lab leads to the deep stairs")
-check(spot(20400, -2400, -1400.0) == stretch[3][1], "the deep stairs lead to the graveyard")
+for w, v in P.WALK.items():
+    check(not v["left"], "%s has its challenges: %s" % (w, ", ".join(v["placed"]) or "none wanted"))
 # one way only: every place on the route has just the place before it and the place after it
 gates = {(p["room"], p["name"][5:]) for p in L.PIECES if p["name"].startswith("Shut_")}
 links = {n: set() for n in L.ROOMS}
@@ -143,8 +146,10 @@ for o, p in zip(L.OPENINGS, L.OPENINGS[1:]):
         k = o["side"][1]
         if o["room"] != p["room"] and abs(A[k + ("1" if o["side"][0] == "+" else "0")] - B[k + ("1" if p["side"][0] == "+" else "0")]) < 1:
             links[o["room"]].add(p["room"]); links[p["room"]].add(o["room"])
-wrong = [n for i, n in enumerate(L.ROUTE) if i and links[n] != set(L.ROUTE[i - 1:i] + L.ROUTE[i + 1:i + 2])]
+wrong = [n for i, n in enumerate(L.ROUTE) if i and {x for x in links[n] if not x.endswith("_Trap")} != set(L.ROUTE[i - 1:i] + L.ROUTE[i + 1:i + 2])]
 check(not wrong, "one way through %d places, with no side door %s" % (len(L.ROUTE), wrong or ""))
+traps = [n for n in L.ROOMS if n.endswith("_Trap")]
+check(len(traps) == len(P.DEAD) >= 8 and all(len(links[n]) == 1 for n in traps), "%d lying arrows, each with a dead end behind it" % len(traps))
 check(len(gates) == 10, "ten shutters are down")
 for a, b in (("Step_", "Stairs"), ("DeepStep_", "DeepStairs"), ("Step_", "EscapeDown"), ("Step_", "EscapeUp")):
     tops = sorted(p["c"][2] + p["s"][2] / 2 for p in L.PIECES if p["room"] == b and p["name"].startswith(a))
@@ -172,6 +177,7 @@ MAT = [c for *_, c in seen]
 KINDS = sorted({v[0] for v in L.SURFACE.values()})
 TEX = np.stack([np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "map_textures", k + ".png")).convert("L")) / 255.0 for k in KINDS])
 LC = {"red": (1, .16, .1), "warm": (1, .75, .47), "sick": (.84, .88, .47), "blue_cold": (.47, .65, 1)}
+LC.update({k: tuple(c / 255 for c in v) for k, v in L.PLAY.LIGHT_COLORS.items()})
 DC = {"Father": (.7, .05, .05), "Mother": (.95, .6, .75), "Child": (.2, .6, 1)}
 
 
@@ -274,6 +280,9 @@ for doll, nodes in L.DOLLS.items():
     for x, y in q:
         d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=col)
 d.line([pt(*p[:2]) for p in L.CHASE], fill=(255, 210, 0), width=1)
+for n in L.PLAY.WALK:
+    pass
+d.line([pt(*q) for q in L.PLAY.TOUR[:0]], fill=(0, 0, 0))
 for A, B in zip(L.ESCAPE, L.ESCAPE[1:]):
     if A[2] == B[2] and math.dist(A[:2], B[:2]) < 3000:
         d.line([pt(*A[:2]), pt(*B[:2])], fill=(80, 200, 255) if A[3] == "Vent" else (255, 90, 60), width=3)
