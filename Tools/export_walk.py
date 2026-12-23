@@ -1,6 +1,6 @@
-"""Writes the browser version of the map and its game.  python3 Tools/export_walk.py <output folder> [pyodide folder]   (needs Pillow)
+"""Writes the browser version of the map and its game.  python3 Tools/export_walk.py <output folder>   (needs Pillow)
 
-The pyodide folder is the unpacked npm package "pyodide" (0.27.0); without it the page shows the map but does not play."""
+The page loads pyodide from jsdelivr to run game.py; if that fails it still shows the map."""
 import json
 import math
 import os
@@ -48,8 +48,4 @@ with open(os.path.join(out, "map.json"), "w") as f:
 SRC = os.path.join(HERE, "..", "Content", "Python", "redrooms_map")
 with open(os.path.join(out, "code.json"), "w") as f:
     json.dump({n: open(os.path.join(SRC, n), encoding="utf-8").read() for n in sorted(os.listdir(SRC)) if n.endswith(".py")}, f)
-if len(sys.argv) > 2:       # the folder of an unpacked "pyodide" npm package
-    os.makedirs(os.path.join(out, "py"), exist_ok=True)
-    for n in ("pyodide.js", "pyodide.asm.js", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"):
-        shutil.copy(os.path.join(sys.argv[2], n), os.path.join(out, "py"))
 print(len(rows), "pieces")

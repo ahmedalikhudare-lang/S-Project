@@ -35,7 +35,7 @@ A professional psychological horror game project developed in Unreal Engine 5, f
 - داخل Unreal: افتح `L_Factory_Greybox` واضغط Play. المشي WASD، الجري Shift، النط Space، الانحناء C. `Content/Python/redrooms_play.py` يشغّل القوانين وقت Play داخل المحرر بس (ما يشتغل في لعبة مصدّرة؛ هذيك تحتاج Blueprint أو ++C). النصوص على الشاشة بالإنجليزي لأن خط التصحيح في Unreal ما يدعم العربي.
 - فحص القوانين بدون محرك: `python Tools/game_check.py`.
 
-**المشي في الماب من المتصفح:** `python Tools/export_walk.py <مجلد> <مجلد pyodide>` يطلع صفحة 3D من نفس القياسات، وتشغّل نفس ملف القوانين. شغّلها بـ `python -m http.server` من داخل المجلد.
+**المشي في الماب من المتصفح:** `python Tools/export_walk.py <مجلد>` يطلع صفحة 3D من نفس القياسات، وتشغّل نفس ملف القوانين. شغّلها بـ `python -m http.server` من داخل المجلد.
 
 كل دمية متحركة لها جذر واحد (`DOLL_Father` وأخواته) وقطعها مربوطة فيه، فحرّك الجذر بس.
 

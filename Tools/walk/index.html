@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>مصنع RED ROOMS</title>
-<meta name="claude:search" content="A dark 3D horror game map to walk through in the browser: the RED ROOMS toy factory with one way through its halls and two escapes of twisting corridors and air vents to crawl through, seen from above or in first person with missions, locked doors, lasers, crushers, parkour and chases. A level preview for an Unreal Engine game.">
+<meta name="claude:search" content="A 3D first-person horror toy factory you walk through in the browser, in Arabic. You follow one fenced path, finish eight missions to open locked doors, jump and crouch past lasers, crushers and parkour, and flee through vents where the arrows lie. Dark, red-lit rooms with dolls, a restaurant and a cashier; a mascot horror escape game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
 <style>
@@ -189,11 +189,12 @@ function obey(cmds, now) {
   }
 }
 function play(dt, now) { if (rules) obey(JSON.parse(rules.tick(dt, me.x, me.y, me.z, me.low)), now); }
+const PY = 'https://cdn.jsdelivr.net/pyodide/v0.27.0/full/';
 async function loadRules() {
   try {
     $('hud').textContent = 'جاري تحميل قوانين اللعب…';
-    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'py/pyodide.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
-    const py = await loadPyodide({indexURL: 'py/'}), code = await (await fetch('code.json')).json();
+    await new Promise((ok, no) => { const s = document.createElement('script'); s.src = PY + 'pyodide.js'; s.onload = ok; s.onerror = no; document.head.append(s); });
+    const py = await loadPyodide({indexURL: PY}), code = await (await fetch('code.json')).json();
     py.FS.mkdirTree('/g/redrooms_map');
     for (const [n, t] of Object.entries(code)) py.FS.writeFile('/g/redrooms_map/' + n, t);
     py.runPython("import sys, json\nsys.path.insert(0, '/g')\nfrom redrooms_map import game, layout\nG = game.Game(layout)\ndef tick(dt, x, y, z, low):\n    return json.dumps(G.step(dt, x, y, z, bool(low)))");
