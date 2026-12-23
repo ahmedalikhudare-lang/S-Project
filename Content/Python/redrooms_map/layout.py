@@ -298,7 +298,9 @@ for _o in OPENINGS:
 
 from . import bigfactory as _big  # noqa: E402,F401  (must come before details, which dresses every room)
 from . import details as _details  # noqa: E402,F401  (adds its pieces to PIECES)
+from . import escape as _escape  # noqa: E402,F401  (after details: it dresses its own corridors)
 
 TEXTS = _details.TEXTS + _big.BIG_TEXTS
 DOLL_PARTS = _big.DOLL_PARTS   # already standing at their first place on the stage
+ESCAPE, ROUTE = _escape.ESCAPE, _escape.ROUTE
 AREA = sum((r["x1"] - r["x0"]) * (r["y1"] - r["y0"]) for r in ROOMS.values()) / 10000.0   # square metres

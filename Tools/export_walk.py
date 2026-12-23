@@ -1,5 +1,6 @@
 """Writes the browser walk-through of the map.  python3 Tools/export_walk.py <output folder>   (needs Pillow)"""
 import json
+import math
 import os
 import shutil
 import sys
@@ -36,6 +37,7 @@ data = dict(mats=[[*L.COLORS[m], *L.SURFACE[m]] for m in mats], rows=rows,
             rooms=[[n, r["x0"], r["y0"], r["x1"], r["y1"], r["z"], r["h"]] for n, r in L.ROOMS.items()],
             lights=[[*d["p"], d["color"], d["power"], d["radius"]] for d in L.LIGHTS],
             texts=[[t["text"], *t["p"], t["yaw"], t["size"], *t["color"]] for t in L.TEXTS],
+            route=L.ESCAPE, escape=round(sum(math.dist(a[:3], b[:3]) for a, b in zip(L.ESCAPE, L.ESCAPE[1:]) if math.dist(a[:3], b[:3]) < 3000) / 100),
             cams=[[c["name"], *c["p"], *c["look"], c["fov"]] for c in L.CAMERAS], area=round(L.AREA))
 with open(os.path.join(out, "map.json"), "w") as f:
     json.dump(data, f, separators=(",", ":"))

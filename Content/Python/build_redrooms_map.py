@@ -142,8 +142,8 @@ def lamp(i, d):
     c.set_attenuation_radius(d["radius"])
     r, g, b = LIGHT_COLORS[d["color"]]
     c.set_light_color(unreal.LinearColor(r / 255.0, g / 255.0, b / 255.0, 1.0))
-    # far lights are not drawn at all: the factory has over a hundred of them
-    c.set_editor_property("max_draw_distance", 9000.0)
+    # far lights are not drawn at all: the factory has nearly two hundred of them
+    c.set_editor_property("max_draw_distance", min(9000.0, d["radius"] * 6.0))
     c.set_editor_property("max_distance_fade_range", 1500.0)
     c.set_cast_shadows(spot)      # one shadow light in the whole map keeps it cheap
 
@@ -201,7 +201,8 @@ def build():
             for p in L.PIECES:
                 if p["room"] == name:
                     block("%s_%s" % (name, p["name"]), name + "/Props", p["c"], p["s"], p["color"], p["shape"],
-                          (p["rot"][0], p["rot"][1], -p["rot"][2]), p["solid"])
+                          (p["rot"][0], p["rot"][1], -p["rot"][2]), p["solid"],
+                          tags=("RR_GATE",) if p["name"].startswith("Shut_") else ())
         task.enter_progress_frame(1, "Lights")
         for i, d in enumerate(L.LIGHTS):
             lamp(i + 1, d)
@@ -227,6 +228,8 @@ def build():
                 a.attach_to_actor(root, "", keep, keep, keep, False)
         for i, p in enumerate(L.CHASE):
             spawn(unreal.TargetPoint, "Chase_%02d" % i, "Chase", p, tags=("RR_CHASE",))
+        for i, (x, y, z, kind) in enumerate(L.ESCAPE):
+            spawn(unreal.TargetPoint, "Escape_%02d_%s" % (i, kind), "Escape", (x, y, z), tags=("RR_ESCAPE", "Step%d" % i, kind))
         spawn(unreal.PlayerStart, "Start_Studio", "Studio", L.PLAYER["p"], (0, L.PLAYER["yaw"], 0))
 
 

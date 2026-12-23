@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <title>مصنع RED ROOMS</title>
-<meta name="claude:search" content="A dark 3D horror game map to walk through in the browser: the RED ROOMS toy factory with 25 connected places, seen from above or in first person with a flashlight, room list and seven security cameras. A level preview for an Unreal Engine game.">
+<meta name="claude:search" content="A dark 3D horror game map to walk through in the browser: the RED ROOMS toy factory with one way through its halls and two escapes of twisting corridors and air vents to crawl through, seen from above or in first person with a flashlight, room list and seven security cameras. A level preview for an Unreal Engine game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
 <style>
@@ -36,7 +36,10 @@ p{margin:0 0 14px;max-width:62ch}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
-const NAMES = {Studio:'الاستوديو',Bathroom:'الحمام',Vent:'التهوية',Stairs:'الدرج',Backstage:'ورا الستارة',Stage:'المسرح',Tunnel:'نفق القطار',Station:'المحطة والملعب',Maintenance:'الصيانة',Workshop:'ورشة المهندس',Service:'ممر الخدمة',Lobby:'صالة الاستقبال',ToyStore:'متجر الألعاب',ToyTown:'مدينة العائلة',Offices:'الإدارة',Cafeteria:'المطعم',Avenue:'الشارع الكبير',Molding:'صالة القوالب والأفران',Assembly:'صالة التجميع',Warehouse:'المستودع',Power:'محطة الطاقة',Lab:'مختبر قلب الساعة',Painting:'صالة الدهان',DeepStairs:'الدرج العميق',Graveyard:'مقبرة الدمى'};
+const NAMES = {Studio:'الاستوديو',Bathroom:'الحمام',Vent:'التهوية',Stairs:'الدرج',Backstage:'ورا الستارة',Stage:'المسرح',Tunnel:'نفق القطار',Station:'المحطة والملعب',Maintenance:'الصيانة',Workshop:'ورشة المهندس',Service:'ممر الخدمة',Lobby:'صالة الاستقبال',ToyStore:'متجر الألعاب',ToyTown:'مدينة العائلة',Offices:'الإدارة',Cafeteria:'المطعم',Avenue:'الشارع الكبير',Molding:'صالة القوالب والأفران',Assembly:'صالة التجميع',Warehouse:'المستودع',Power:'محطة الطاقة',Lab:'مختبر قلب الساعة',Painting:'صالة الدهان',DeepStairs:'الدرج العميق',Graveyard:'مقبرة الدمى',EscapeDown:'درج النزول',EscapeUp:'درج الطلوع',EscapeExit:'مخرج المحطة'};
+const nameOf = (n) => NAMES[n] || (n === 'Esc1_06_Room' ? 'غرفة الغلايات' : n === 'Esc1_14_Room' ? 'مخزن الدمى' : n === 'Esc2_07_Room' ? 'مخزن الرؤوس' : n === 'Esc2_14_Room' ? 'المصعد' : /Vent/.test(n) ? 'فتحة تهوية' : 'ممر الهروب');
+// the escapes: button, x, y, z, direction
+const RUNS = [['أول فتحة تهوية', 3100, -10000, 450, 180], ['ممرات تحت المصنع', 700, -10020, 0, 0], ['مخزن الدمى', 12300, -4200, 0, 0], ['آخر هروب', 14900, -1900, -1400, 180], ['المصعد', 5300, -1500, -1400, 180]];
 // where each place is entered, and the direction to look (Unreal centimetres and degrees)
 const SPOTS = {Lobby:[4500,-4900,90],ToyStore:[4500,-900,90],ToyTown:[4500,3250,90],Offices:[2720,-6900,60],Cafeteria:[2750,-10750,40],Avenue:[7000,-10500,90],Molding:[7800,-7700,-35],Assembly:[7800,-900,-25],Warehouse:[7850,6000,8],Power:[14800,-7900,-10],Lab:[14900,-300,-15],Painting:[14750,6300,-25],DeepStairs:[20400,1300,-90],Graveyard:[15100,-1900,45],Studio:[-250,200,-30],Bathroom:[0,680,90],Stairs:[0,-680,-90],Backstage:[450,-2300,170],Stage:[-600,-4000,60],Tunnel:[850,-2300,90],Station:[2380,-2500,-140],Maintenance:[430,720,150],Workshop:[450,-150,150],Service:[1250,-100,0]};
 let THREE;
@@ -124,13 +127,17 @@ function near(x, y, r) {
   for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((y - r) / CELL), Math.floor((y + r) / CELL)])) for (const s of grid.get(i + ',' + j) || []) if (s[0] < x + r && s[3] > x - r && s[1] < y + r && s[4] > y - r) set.add(s);
   return set;
 }
-const me = {x: 0, y: 0, z: 0, fall: 0, yaw: 0, pitch: 0};
-const blocked = (x, y) => { for (const s of near(x, y, 28)) if (s[2] < me.z + 172 && s[5] > me.z + 45) return true; return false; };
+const me = {low: false, x: 0, y: 0, z: 0, fall: 0, yaw: 0, pitch: 0};
+const blocked = (x, y, tall = me.low ? 98 : 172) => { for (const s of near(x, y, 28)) if (s[2] < me.z + tall && s[5] > me.z + 45) return true; return false; };
 function walk(dx, dy, dt) {
   const n = Math.ceil(Math.hypot(dx, dy) / 20) || 1;
   for (let i = 0; i < n; i++) {
-    if (!blocked(me.x + dx / n, me.y)) me.x += dx / n;
-    if (!blocked(me.x, me.y + dy / n)) me.y += dy / n;
+    // stand up where there is room; go down on hands and knees where only that fits
+    if (me.low && !blocked(me.x, me.y, 172)) me.low = false;
+    const x = me.x + dx / n, y = me.y + dy / n;
+    if (!me.low && (dx || dy) && blocked(x, y) && !blocked(x, y, 98)) me.low = true;
+    if (!blocked(x, me.y)) me.x = x;
+    if (!blocked(me.x, y)) me.y = y;
     settle(i ? 0 : dt);
   }
 }
@@ -141,7 +148,7 @@ function settle(dt) {
   if (floor >= me.z - 46) { me.z = floor; me.fall = 0; } else { me.fall += 980 * dt; me.z = Math.max(floor, me.z - me.fall * dt); }
 }
 // ---- modes: over (from above), walk, cam
-let mode = 'over', fixed = null, orbit = {a: .55, tilt: .85, far: 250, touched: false}, eye = 0;
+let mode = 'over', fixed = null, orbit = {a: .55, tilt: .85, far: 250, touched: false}, eye = 0, tall = 162;
 function show(m) {
   mode = m;
   cam.clearViewOffset();
@@ -159,9 +166,10 @@ function show(m) {
 function enter(name) {
   const r = D.rooms.find((q) => q[0] === name), s = SPOTS[name];
   Object.assign(me, {x: s[0], y: s[1], z: name === 'DeepStairs' ? 451 : r[5] + 1, yaw: s[2], pitch: 0, fall: 0});
-  settle(0); eye = me.z; show('walk'); lightAt = 0;
+  me.low = false; settle(0); eye = me.z; show('walk'); lightAt = 0;
 }
-function roomAt(x, y, z) { const r = D.rooms.find((q) => x > q[1] && x < q[3] && y > q[2] && y < q[4] && z > q[5] - 30 && z < q[5] + q[6]); return r ? NAMES[r[0]] : ''; }
+function jump(r) { Object.assign(me, {x: r[1], y: r[2], z: r[3] + 1, yaw: r[4], pitch: 0, fall: 0, low: false}); me.low = blocked(me.x, me.y, 172); settle(0); eye = me.z; tall = me.low ? 78 : 162; show('walk'); lightAt = 0; }
+function roomAt(x, y, z) { const r = D.rooms.find((q) => x > q[1] && x < q[3] && y > q[2] && y < q[4] && z > q[5] - 30 && z < q[5] + q[6]); return r ? nameOf(r[0]) : ''; }
 const list = $('list');
 function section(title, items) {
   const h = document.createElement('h2'), row = document.createElement('div');
@@ -169,6 +177,7 @@ function section(title, items) {
   for (const [t, f] of items) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; row.append(b); }
   list.append(h, row);
 }
+section('مسار الهروب', RUNS.map((r) => [r[0], () => jump(r)]));
 section('الأماكن', Object.keys(NAMES).filter((n) => SPOTS[n]).map((n) => [NAMES[n], () => enter(n)]));
 section('كاميرات المراقبة', D.cams.map((c, i) => [(i + 1) + ' ' + NAMES[c[0].split('_')[1]], () => { fixed = c; show('cam'); }]));
 $('places').onclick = () => { list.hidden = !list.hidden; $('hint').hidden = !list.hidden; const top = $('bar').offsetHeight + 4; list.style.cssText = `top:${top}px;max-height:calc(100% - ${top + 14}px)`; if (document.pointerLockElement) document.exitPointerLock(); };
@@ -227,10 +236,11 @@ function frame(now) {
     $('where').textContent = 'CAM ' + fixed[0][3];
   } else {
     let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + stick.y, s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
-    const n = Math.max(1, Math.hypot(f, s)), v = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > .95 ? 1150 : 480) * dt / n, a = me.yaw * Math.PI / 180;
+    const n = Math.max(1, Math.hypot(f, s)), v = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > .95 ? 1150 : 480) * (me.low ? .5 : 1) * dt / n, a = me.yaw * Math.PI / 180;
     walk((f * Math.cos(a) - s * Math.sin(a)) * v, (f * Math.sin(a) + s * Math.cos(a)) * v, dt);
     eye += (me.z - eye) * Math.min(1, dt * 14);
-    cam.position.copy(V(me.x, me.y, eye + 162));
+    tall += ((me.low ? 78 : 162) - tall) * Math.min(1, dt * 9);
+    cam.position.copy(V(me.x, me.y, eye + tall));
     const p = me.pitch * Math.PI / 180;
     cam.lookAt(cam.position.clone().add(V(Math.cos(a) * Math.cos(p) * 100, Math.sin(a) * Math.cos(p) * 100, Math.sin(p) * 100)));
     $('where').textContent = roomAt(me.x, me.y, me.z + 50);
@@ -242,8 +252,8 @@ function frame(now) {
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
-window.walkTest = {me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
-$('about').textContent = `${D.area.toLocaleString('en')} متر مربع و${D.rooms.length} مكان متصل، من مسرح العائلة لين مقبرة الدمى تحت الأرض. لف الخريطة بالسحب، أو ادخل وامش فيها.`;
+window.walkTest = {jump, RUNS, blocked, route: D.route, where: () => roomAt(me.x, me.y, me.z + 50), me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
+$('about').textContent = `${D.area.toLocaleString('en')} متر مربع ومسار واحد من نفق القطار لين المصعد، منه ${D.escape} متر هروب بين الممرات وفتحات التهوية. لف الخريطة بالسحب، أو ادخل وامش فيها.`;
 $('go').disabled = false;
 show('over');
 requestAnimationFrame(frame);

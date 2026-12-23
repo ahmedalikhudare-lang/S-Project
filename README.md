@@ -25,11 +25,13 @@ A professional psychological horror game project developed in Unreal Engine 5, f
 السكربت ما يلمس `MainRoom`. إعادة تشغيله تمسح القطع اللي بناها هو بس، يعني أي تعديل يدوي على قطعه يضيع.
 القياسات في `Content/Python/redrooms_map/layout.py`، والمصنع الكبير في `bigfactory.py`، والأغراض واللوحات في `details.py`. وبعد أي تعديل فيها: `python Tools/map_check.py <مجلد>` (يحتاج numpy وPillow وscipy).
 
+**مسار الهروب** في `escape.py`: طريق واحد من نفق القطار لين المصعد، وعشر شترات (`RR_GATE`) مقفلة على الأبواب الجانبية. احذف أي شتر لو تبغى تفتح الباب. النقاط `RR_ESCAPE` مرتبة (`Step0`, `Step1`…) ومعها `Vent` أو `Hall` أو `Room`، عشان الوحش يلحق اللاعب عليها. فتحات التهوية ارتفاعها 125 سم، فاللاعب يحتاج Crouch.
+
 **المشي في الماب من المتصفح:** `python Tools/export_walk.py <مجلد>` يطلع صفحة 3D من نفس القياسات. شغّلها بـ `python -m http.server` من داخل المجلد.
 
 كل دمية متحركة لها جذر واحد (`DOLL_Father` وأخواته) وقطعها مربوطة فيه، فحرّك الجذر بس.
 
-الوسوم (Tags) للبرمجة: `RR_CAMERA` للكاميرات، `RR_NODE` مع اسم الدمية و`Step0..3` لأماكن الدمى، `RR_DOLL` للدمى، `RR_CHASE` لطريق المطاردة.
+الوسوم (Tags) للبرمجة: `RR_CAMERA` للكاميرات، `RR_NODE` مع اسم الدمية و`Step0..3` لأماكن الدمى، `RR_DOLL` للدمى، `RR_CHASE` لطريق مطاردة الليلة 5، و`RR_ESCAPE` لمسار الهروب، و`RR_GATE` للشترات.
 
 ### 3. الحساس
 يحتاج Visual Studio 2022 مع "Game development with C++". افتح المشروع ووافق على بناء الإضافة.

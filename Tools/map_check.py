@@ -72,10 +72,10 @@ for doll, nodes in L.DOLLS.items():
         x = hits(p, w / 2 * .8, hh)
         check(not x, "%s fits at %s %s" % (doll, place, x or ""))
 
-# where the player can walk: one grid of 25 cm cells per floor (30 cm wide body, 45 cm step), joined by the stairs
+# where the player can walk: one grid of 25 cm cells per floor (56 cm wide body, 45 cm step, crouching to 100 cm where it is low), joined by the stairs
 CELL = 25
 GX, GY = -900, -11100
-NX, NY = (20900 - GX) // CELL, (9100 - GY) // CELL
+NX, NY = (21500 - GX) // CELL, (9100 - GY) // CELL
 
 
 def floor_map(z):
@@ -83,9 +83,9 @@ def floor_map(z):
     for r in L.ROOMS.values():
         if abs(r["z"] - z) < 1:
             free[int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)] = True
-    for i in np.flatnonzero((lo[:, 2] < z + 180) & (hi[:, 2] > z + 45)):
-        a = np.ceil((lo[i, :2] - 15 - (GX, GY)) / CELL - .5).astype(int).clip(0)
-        b = np.floor((hi[i, :2] + 15 - (GX, GY)) / CELL - .5).astype(int)
+    for i in np.flatnonzero((lo[:, 2] < z + 100) & (hi[:, 2] > z + 45)):
+        a = np.ceil((lo[i, :2] - 28 - (GX, GY)) / CELL - .5).astype(int).clip(0)
+        b = np.floor((hi[i, :2] + 28 - (GX, GY)) / CELL - .5).astype(int)
         free[a[0]:b[0] + 1, a[1]:b[1] + 1] = False
     return ndimage.label(free)[0]
 
@@ -106,14 +106,47 @@ for n, (x, y) in dict(Studio=(-200, 0), Bathroom=(0, 800)).items():
     check(spot(x, y, 0.0) == spot(0, -700, 0.0) != 0, "the player can walk from the stairs to " + n)
 MAIN = spot(850, 0, L.F)
 check(MAIN and spot(100, -2200, L.F) == MAIN, "the top of the stairs leads to the tunnel")
-for n, r in L.ROOMS.items():
-    if r["z"] == L.F:
-        m = FLOORS[L.F][int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)]
-        share = (m == MAIN).sum() / max((m > 0).sum(), 1)
-        check(share > .9, "the player can walk to %s (%.0f%% of its free floor)" % (n, share * 100))
-check(spot(19900, 1500, L.F) == MAIN, "the lab leads to the deep stairs")
-check(spot(20400, -2400, -1400.0) == spot(16000, -1500, -1400.0) != 0, "the deep stairs lead to the graveyard")
-for a, b in (("Step_", "Stairs"), ("DeepStep_", "DeepStairs")):
+
+
+def share(n, label):
+    r = L.ROOMS[n]
+    m = FLOORS[r["z"]][int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)]
+    return (m == label).sum() / max((m > 0).sum(), 1)
+
+
+# with the shutters down the factory is four stretches, joined only by the stairs: walk them in order
+STAIRS = {"EscapeDown", "EscapeUp", "DeepStairs", "Stairs"}
+stretch, labels_of, first = [], [], None
+for n in L.ROUTE:
+    if n in STAIRS:
+        first = None
+        continue
+    r = L.ROOMS[n]
+    if first is None:
+        cx, cy = (r["x0"] + r["x1"]) / 2, (r["y0"] + r["y1"]) / 2
+        first = spot(cx, cy, r["z"], 14)
+        stretch.append((r["z"], first))
+    check(first and share(n, first) > .9, "the way leads through %s (%.0f%% of its free floor)" % (n, share(n, first) * 100))
+check(len(stretch) == 4 and len(set(stretch)) == 4, "the four stretches are not joined by any short cut")
+for n in ("Backstage", "Stage", "Station", "Maintenance", "Workshop"):
+    check(share(n, MAIN) > .9, "the player can walk to %s" % n)
+check(stretch[0] == (L.F, MAIN), "the way starts at the tunnel")
+check(spot(20100, -8120, L.F) == stretch[2][1], "escape 1 comes out in the power plant")
+check(spot(19900, 1500, L.F) == stretch[2][1], "the lab leads to the deep stairs")
+check(spot(20400, -2400, -1400.0) == stretch[3][1], "the deep stairs lead to the graveyard")
+# one way only: every place on the route has just the place before it and the place after it
+gates = {(p["room"], p["name"][5:]) for p in L.PIECES if p["name"].startswith("Shut_")}
+links = {n: set() for n in L.ROOMS}
+for o, p in zip(L.OPENINGS, L.OPENINGS[1:]):
+    if o["at"] == p["at"] and o["w"] == p["w"] and o["h"] == p["h"] and o["side"][1] == p["side"][1] and o["side"][0] != p["side"][0] and not {(o["room"], p["room"]), (p["room"], o["room"])} & gates:
+        A, B = L.ROOMS[o["room"]], L.ROOMS[p["room"]]
+        k = o["side"][1]
+        if o["room"] != p["room"] and abs(A[k + ("1" if o["side"][0] == "+" else "0")] - B[k + ("1" if p["side"][0] == "+" else "0")]) < 1:
+            links[o["room"]].add(p["room"]); links[p["room"]].add(o["room"])
+wrong = [n for i, n in enumerate(L.ROUTE) if i and links[n] != set(L.ROUTE[i - 1:i] + L.ROUTE[i + 1:i + 2])]
+check(not wrong, "one way through %d places, with no side door %s" % (len(L.ROUTE), wrong or ""))
+check(len(gates) == 10, "ten shutters are down")
+for a, b in (("Step_", "Stairs"), ("DeepStep_", "DeepStairs"), ("Step_", "EscapeDown"), ("Step_", "EscapeUp")):
     tops = sorted(p["c"][2] + p["s"][2] / 2 for p in L.PIECES if p["room"] == b and p["name"].startswith(a))
     check(max(y - x for x, y in zip(tops, tops[1:])) < 20 and tops[0] - L.ROOMS[b]["z"] < 20, "%s has no step over 20 cm" % b)
 length = 0
@@ -233,7 +266,7 @@ def pt(x, y):
 for n, r in L.ROOMS.items():
     a, b = pt(r["x1"], r["y0"]), pt(r["x0"], r["y1"])
     d.rectangle([a[0], a[1], b[0], b[1]], outline=(200, 60, 60) if r["z"] < 400 else (150, 150, 150))
-    d.text((a[0] + 5, a[1] + 4), n, fill=(255, 255, 255))
+    d.text((a[0] + 5, a[1] + 4), "" if n[:3] == "Esc" else n, fill=(255, 255, 255))
 for doll, nodes in L.DOLLS.items():
     q = [pt(*p[:2]) for _, p, _ in nodes]
     col = tuple(int(v * 255) for v in DC[doll])
@@ -241,6 +274,9 @@ for doll, nodes in L.DOLLS.items():
     for x, y in q:
         d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=col)
 d.line([pt(*p[:2]) for p in L.CHASE], fill=(255, 210, 0), width=1)
+for A, B in zip(L.ESCAPE, L.ESCAPE[1:]):
+    if A[2] == B[2] and math.dist(A[:2], B[:2]) < 3000:
+        d.line([pt(*A[:2]), pt(*B[:2])], fill=(80, 200, 255) if A[3] == "Vent" else (255, 90, 60), width=3)
 plan.save(os.path.join(OUT, "map_plan.png"))
 print("%d boxes, %d lights, %.0f square metres" % (len(seen), len(L.LIGHTS), L.AREA))
 print("ALL PASSED" if not bad else "%d FAILED" % len(bad))
