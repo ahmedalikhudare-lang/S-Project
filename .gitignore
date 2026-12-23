@@ -1,0 +1,5 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+__pycache__/
