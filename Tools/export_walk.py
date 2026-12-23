@@ -1,0 +1,42 @@
+"""Writes the browser walk-through of the map.  python3 Tools/export_walk.py <output folder>   (needs Pillow)"""
+import json
+import os
+import shutil
+import sys
+
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "Content", "Python"))
+from redrooms_map import layout as L  # noqa: E402
+
+out = sys.argv[1]
+os.makedirs(os.path.join(out, "tex"), exist_ok=True)
+shutil.copy(os.path.join(HERE, "walk", "index.html"), out)
+for kind in {v[0] for v in L.SURFACE.values()}:
+    Image.open(os.path.join(HERE, "map_textures", kind + ".png")).convert("L").save(os.path.join(out, "tex", kind + ".jpg"), quality=82)
+shapes, mats = ["Cube", "Cylinder", "Sphere", "Cone"], list(L.COLORS)
+rows = []
+
+
+def row(shape, color, c, s, tilt, solid, top, rm):
+    rows.append([shapes.index(shape), mats.index(color)] + [round(v, 1) for v in (*c, *s)] + [tilt, int(solid), int(top), rm])
+
+
+names = list(L.ROOMS)
+for i, n in enumerate(names):
+    r = L.ROOMS[n]
+    for part, c, s, color in L.walls(n):
+        row("Cube", color, c, s, 0, True, part == "Ceiling", i)
+for p in L.PIECES + [q for v in L.DOLL_PARTS.values() for q in v]:
+    # "top" pieces hide the view from above, so the overview leaves them out
+    hide = any(k in p["name"] for k in ("Truss_", "Beam_", "Cord", "Shade", "Arch_", "Crane_"))
+    row(p["shape"], p["color"], p["c"], p["s"], p["rot"][2], p["solid"], hide, names.index(p["room"]))
+data = dict(mats=[[*L.COLORS[m], *L.SURFACE[m]] for m in mats], rows=rows,
+            rooms=[[n, r["x0"], r["y0"], r["x1"], r["y1"], r["z"], r["h"]] for n, r in L.ROOMS.items()],
+            lights=[[*d["p"], d["color"], d["power"], d["radius"]] for d in L.LIGHTS],
+            texts=[[t["text"], *t["p"], t["yaw"], t["size"], *t["color"]] for t in L.TEXTS],
+            cams=[[c["name"], *c["p"], *c["look"], c["fov"]] for c in L.CAMERAS], area=round(L.AREA))
+with open(os.path.join(out, "map.json"), "w") as f:
+    json.dump(data, f, separators=(",", ":"))
+print(len(rows), "pieces")

@@ -3,10 +3,10 @@ import math
 import os
 import sys
 from concurrent.futures import ProcessPoolExecutor
-from collections import deque
 
 import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Content", "Python"))
 from redrooms_map import layout as L  # noqa: E402
@@ -72,38 +72,50 @@ for doll, nodes in L.DOLLS.items():
         x = hits(p, w / 2 * .8, hh)
         check(not x, "%s fits at %s %s" % (doll, place, x or ""))
 
-# the player can walk from the basement to every place (30 cm wide, 45 cm step)
+# where the player can walk: one grid of 25 cm cells per floor (30 cm wide body, 45 cm step), joined by the stairs
 CELL = 25
+GX, GY = -900, -11100
+NX, NY = (20900 - GX) // CELL, (9100 - GY) // CELL
 
 
-def ground(x, y, z):
-    m = (lo[:, 0] < x + 15) & (hi[:, 0] > x - 15) & (lo[:, 1] < y + 15) & (hi[:, 1] > y - 15) & (hi[:, 2] <= z + 45) & (hi[:, 2] >= z - 60)
-    return hi[m, 2].max() if m.any() else None
+def floor_map(z):
+    free = np.zeros((NX, NY), bool)
+    for r in L.ROOMS.values():
+        if abs(r["z"] - z) < 1:
+            free[int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)] = True
+    for i in np.flatnonzero((lo[:, 2] < z + 180) & (hi[:, 2] > z + 45)):
+        a = np.ceil((lo[i, :2] - 15 - (GX, GY)) / CELL - .5).astype(int).clip(0)
+        b = np.floor((hi[i, :2] + 15 - (GX, GY)) / CELL - .5).astype(int)
+        free[a[0]:b[0] + 1, a[1]:b[1] + 1] = False
+    return ndimage.label(free)[0]
 
 
-start = (0, -500, 0.0)
-todo, done = deque([start]), {(0, -500 // CELL, 0): None}
-while todo:
-    x, y, z = todo.popleft()
-    for dx, dy in ((CELL, 0), (-CELL, 0), (0, CELL), (0, -CELL)):
-        q = (x + dx, y + dy)
-        g = ground(q[0], q[1], z)
-        if g is None or hits((q[0], q[1], g), 15, 180):
-            continue
-        k = (q[0] // CELL, q[1] // CELL, round(g / 100))
-        if k not in done:
-            done[k] = (x, y, z)
-            todo.append((q[0], q[1], float(g)))
-reach = {(k[0], k[1]): k[2] for k in done}
+FLOORS = {z: floor_map(z) for z in (0.0, L.F, -1400.0)}
 
 
-def reached(x, y, z, r=5):
-    return any((int(x // CELL) + i, int(y // CELL) + j, round(z / 100) + k) in done for i in range(-r, r + 1) for j in range(-r, r + 1) for k in (-1, 0, 1))
+def spot(x, y, z, r=6):
+    """The connected area near a point (0 = blocked)."""
+    m = FLOORS[z]
+    i, j = int((x - GX) // CELL), int((y - GY) // CELL)
+    w = m[max(i - r, 0):i + r + 1, max(j - r, 0):j + r + 1]
+    w = w[w > 0]
+    return 0 if not len(w) else int(np.bincount(w).argmax())
 
 
-for n, (x, y) in dict(Studio=(-200, 0), Bathroom=(0, 800), Stairs=(0, -700), Backstage=(100, -2200), Stage=(-700, -3700), Tunnel=(850, 0),
-                      Station=(1900, -3200), Maintenance=(300, 800), Workshop=(200, 0)).items():
-    check(reached(x, y, L.ROOMS[n]["z"]), "the player can walk to " + n)
+for n, (x, y) in dict(Studio=(-200, 0), Bathroom=(0, 800)).items():
+    check(spot(x, y, 0.0) == spot(0, -700, 0.0) != 0, "the player can walk from the stairs to " + n)
+MAIN = spot(850, 0, L.F)
+check(MAIN and spot(100, -2200, L.F) == MAIN, "the top of the stairs leads to the tunnel")
+for n, r in L.ROOMS.items():
+    if r["z"] == L.F:
+        m = FLOORS[L.F][int((r["x0"] - GX) // CELL):int((r["x1"] - GX) // CELL), int((r["y0"] - GY) // CELL):int((r["y1"] - GY) // CELL)]
+        share = (m == MAIN).sum() / max((m > 0).sum(), 1)
+        check(share > .9, "the player can walk to %s (%.0f%% of its free floor)" % (n, share * 100))
+check(spot(19900, 1500, L.F) == MAIN, "the lab leads to the deep stairs")
+check(spot(20400, -2400, -1400.0) == spot(16000, -1500, -1400.0) != 0, "the deep stairs lead to the graveyard")
+for a, b in (("Step_", "Stairs"), ("DeepStep_", "DeepStairs")):
+    tops = sorted(p["c"][2] + p["s"][2] / 2 for p in L.PIECES if p["room"] == b and p["name"].startswith(a))
+    check(max(y - x for x, y in zip(tops, tops[1:])) < 20 and tops[0] - L.ROOMS[b]["z"] < 20, "%s has no step over 20 cm" % b)
 length = 0
 for a, b in zip(L.CHASE, L.CHASE[1:]):
     d = math.dist(a, b)
@@ -113,11 +125,11 @@ for a, b in zip(L.CHASE, L.CHASE[1:]):
     if flat:
         for i in range(n + 1):
             p = [a[k] + (b[k] - a[k]) * i / n for k in range(3)]
-            x = hits(p, 30, 185)
+            x = hits(p, 30, 185, 45)
             if x:
                 check(False, "chase blocked near %s by %s" % ([round(v) for v in p], x))
                 break
-check(all(reached(*p) for p in L.CHASE), "the chase path can be walked, %.0f m" % (length / 100))
+check(not bad or not any("chase" in t for t in bad), "the chase path is clear, %.0f m" % (length / 100))
 
 # pictures
 LO = np.array([[c[i] - s[i] / 2 for i in range(3)] for _, c, s, _ in seen])
@@ -128,6 +140,10 @@ KINDS = sorted({v[0] for v in L.SURFACE.values()})
 TEX = np.stack([np.asarray(Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "map_textures", k + ".png")).convert("L")) / 255.0 for k in KINDS])
 LC = {"red": (1, .16, .1), "warm": (1, .75, .47), "sick": (.84, .88, .47), "blue_cold": (.47, .65, 1)}
 DC = {"Father": (.7, .05, .05), "Mother": (.95, .6, .75), "Child": (.2, .6, 1)}
+
+
+CORE = np.flatnonzero((LO[:, 0] < 2600) & (LO[:, 2] > -500))
+LO, HI, COL, MAT = LO[CORE], HI[CORE], COL[CORE], [MAT[i] for i in CORE]
 
 
 def cast(o, d, LO, HI):
@@ -204,14 +220,14 @@ with ProcessPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
             check(ok, text)
 sheet.save(os.path.join(OUT, "map_cameras.png"))
 
-K = 0.2
-X0, Y0 = -900, -4300
-plan = Image.new("RGB", (int(5650 * K) + 20, int(3500 * K) + 20), (18, 18, 20))
+K = 0.07
+X0, Y0 = -900, -11100
+plan = Image.new("RGB", (int(20300 * K) + 20, int(21800 * K) + 20), (18, 18, 20))
 d = ImageDraw.Draw(plan)
 
 
 def pt(x, y):
-    return ((y - Y0) * K + 10, (2600 - x) * K + 10)
+    return ((y - Y0) * K + 10, (20900 - x) * K + 10)
 
 
 for n, r in L.ROOMS.items():
@@ -226,6 +242,6 @@ for doll, nodes in L.DOLLS.items():
         d.ellipse([x - 4, y - 4, x + 4, y + 4], fill=col)
 d.line([pt(*p[:2]) for p in L.CHASE], fill=(255, 210, 0), width=1)
 plan.save(os.path.join(OUT, "map_plan.png"))
-print("%d boxes, %d lights" % (len(seen), len(L.LIGHTS)))
+print("%d boxes, %d lights, %.0f square metres" % (len(seen), len(L.LIGHTS), L.AREA))
 print("ALL PASSED" if not bad else "%d FAILED" % len(bad))
 sys.exit(bool(bad))

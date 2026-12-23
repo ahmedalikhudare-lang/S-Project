@@ -23,7 +23,11 @@ A professional psychological horror game project developed in Unreal Engine 5, f
 `BuildMap.bat` يسوي كل شي. وبعدها، لإعادة البناء من داخل المحرر: Tools > Build RED ROOMS map (يحتاج `Python Editor Script Plugin` مفعّل، ويرفض لو فيه مستوى ما انحفظ).
 
 السكربت ما يلمس `MainRoom`. إعادة تشغيله تمسح القطع اللي بناها هو بس، يعني أي تعديل يدوي على قطعه يضيع.
-القياسات في `Content/Python/redrooms_map/layout.py`، والأغراض واللوحات في `details.py`. وبعد أي تعديل فيها: `python Tools/map_check.py <مجلد>` (يحتاج numpy وPillow).
+القياسات في `Content/Python/redrooms_map/layout.py`، والمصنع الكبير في `bigfactory.py`، والأغراض واللوحات في `details.py`. وبعد أي تعديل فيها: `python Tools/map_check.py <مجلد>` (يحتاج numpy وPillow وscipy).
+
+**المشي في الماب من المتصفح:** `python Tools/export_walk.py <مجلد>` يطلع صفحة 3D من نفس القياسات. شغّلها بـ `python -m http.server` من داخل المجلد.
+
+كل دمية متحركة لها جذر واحد (`DOLL_Father` وأخواته) وقطعها مربوطة فيه، فحرّك الجذر بس.
 
 الوسوم (Tags) للبرمجة: `RR_CAMERA` للكاميرات، `RR_NODE` مع اسم الدمية و`Step0..3` لأماكن الدمى، `RR_DOLL` للدمى، `RR_CHASE` لطريق المطاردة.
 

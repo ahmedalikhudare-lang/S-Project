@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<title>مصنع RED ROOMS</title>
+<meta name="claude:search" content="A dark 3D horror game map to walk through in the browser: the RED ROOMS toy factory with 25 connected places, seen from above or in first person with a flashlight, room list and seven security cameras. A level preview for an Unreal Engine game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--red:#e0281c;--ink:#f6ebe2;--dark:#120606}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--dark);color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",Tahoma,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:600 16px/1.2 "IBM Plex Sans Arabic",Tahoma,sans-serif;color:var(--ink);background:#2a0d0b;border:0;min-height:44px;padding:8px 16px;cursor:pointer}
+button:hover{background:#4a1511}button:focus-visible{outline:3px solid #ffd0a8;outline-offset:2px}
+button.on{background:var(--red)}
+#home{position:fixed;inset-inline:0;bottom:0;padding:90px 24px 26px;background:linear-gradient(transparent,rgba(18,6,6,.94) 45%);pointer-events:none}
+#home>*{pointer-events:auto}
+h1{font:400 clamp(38px,7vw,52px)/1.05 Lalezar,Tahoma,sans-serif;margin:0 0 6px}
+p{margin:0 0 14px;max-width:62ch}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#go{background:var(--red);font-size:19px;padding:10px 28px}#go:hover{background:#ff4030}
+#bar{position:fixed;top:0;inset-inline:0;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#where{font:400 26px/1 Lalezar,Tahoma,sans-serif;margin-inline-end:auto;padding:6px 8px;text-shadow:0 2px 8px #000}
+#list{position:fixed;top:64px;inset-inline-start:10px;width:min(330px,calc(100% - 20px));max-height:calc(100% - 84px);overflow:auto;background:rgba(24,8,7,.96);padding:12px}
+#list h2{font:400 22px/1.2 Lalezar,Tahoma,sans-serif;margin:8px 4px 6px}
+#list .row button{flex:1 1 130px}
+#hint{position:fixed;bottom:16px;inset-inline:16px;text-align:center;text-shadow:0 1px 6px #000,0 0 3px #000;pointer-events:none}
+#stick{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.12);pointer-events:none}
+#stick i{position:absolute;inset:36px;border-radius:50%;background:rgba(255,255,255,.4)}
+[hidden]{display:none!important}
+</style></head><body>
+<canvas id="view" aria-label="خريطة المصنع ثلاثية الأبعاد"></canvas>
+<div id="bar" hidden><span id="where"></span><button id="lamp">الكشاف</button><button id="places">الأماكن والكاميرات</button><button id="up">من فوق</button></div>
+<div id="list" hidden></div>
+<div id="home"><h1>مصنع RED ROOMS</h1><p id="about">جاري التحميل…</p><div class="row"><button id="go" disabled>ادخل المصنع</button></div></div>
+<div id="hint" hidden></div><div id="stick" hidden><i></i></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const NAMES = {Studio:'الاستوديو',Bathroom:'الحمام',Vent:'التهوية',Stairs:'الدرج',Backstage:'ورا الستارة',Stage:'المسرح',Tunnel:'نفق القطار',Station:'المحطة والملعب',Maintenance:'الصيانة',Workshop:'ورشة المهندس',Service:'ممر الخدمة',Lobby:'صالة الاستقبال',ToyStore:'متجر الألعاب',ToyTown:'مدينة العائلة',Offices:'الإدارة',Cafeteria:'المطعم',Avenue:'الشارع الكبير',Molding:'صالة القوالب والأفران',Assembly:'صالة التجميع',Warehouse:'المستودع',Power:'محطة الطاقة',Lab:'مختبر قلب الساعة',Painting:'صالة الدهان',DeepStairs:'الدرج العميق',Graveyard:'مقبرة الدمى'};
+// where each place is entered, and the direction to look (Unreal centimetres and degrees)
+const SPOTS = {Lobby:[4500,-4900,90],ToyStore:[4500,-900,90],ToyTown:[4500,3250,90],Offices:[2720,-6900,60],Cafeteria:[2750,-10750,40],Avenue:[7000,-10500,90],Molding:[7800,-7700,-35],Assembly:[7800,-900,-25],Warehouse:[7850,6000,8],Power:[14800,-7900,-10],Lab:[14900,-300,-15],Painting:[14750,6300,-25],DeepStairs:[20400,1300,-90],Graveyard:[15100,-1900,45],Studio:[-250,200,-30],Bathroom:[0,680,90],Stairs:[0,-680,-90],Backstage:[450,-2300,170],Stage:[-600,-4000,60],Tunnel:[850,-2300,90],Station:[2380,-2500,-140],Maintenance:[430,720,150],Workshop:[450,-150,150],Service:[1250,-100,0]};
+let THREE;
+try { THREE = await import('three'); } catch (e) { $('about').textContent = 'ما قدرت أحمّل مكتبة الـ 3D. تأكد من النت وحدّث الصفحة.'; throw e; }
+const D = await (await fetch('map.json')).json();
+const touch = matchMedia('(pointer:coarse)').matches;
+const renderer = new THREE.WebGLRenderer({canvas: $('view'), antialias: !touch, powerPreference: 'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.25 : 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(75, 1, .1, 400);
+const V = (x, y, z) => new THREE.Vector3(y / 100, z / 100, -x / 100);   // Unreal axes to three.js axes
+const DARK = new THREE.Color('#0c0808');
+scene.background = DARK;
+const fog = new THREE.FogExp2(DARK, .011);
+const sky = new THREE.HemisphereLight('#8f9bb0', '#5a3024', .35);
+scene.add(sky);
+
+// ---- pieces: one instanced mesh per shape and material
+const texture = {}, loader = new THREE.TextureLoader();
+for (const m of D.mats) if (!texture[m[3]]) {
+  const t = texture[m[3]] = loader.load('tex/' + m[3] + '.jpg');
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+}
+const geo = [new THREE.BoxGeometry(), new THREE.CylinderGeometry(.5, .5, 1, 20), new THREE.SphereGeometry(.5, 18, 12), new THREE.CylinderGeometry(.002, .5, 1, 20)];
+function material(m) {
+  const color = new THREE.Color(m[0], m[1], m[2]);
+  const mat = new THREE.MeshLambertMaterial({color, emissive: color, emissiveIntensity: m[7] ? Math.min(m[7], 3) * .7 : 0});
+  mat.onBeforeCompile = (s) => {
+    s.uniforms.surf = {value: texture[m[3]]};
+    s.uniforms.size = {value: m[4] / 100};
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp; varying vec3 wn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nmat4 rrWorld = modelMatrix * instanceMatrix; wp = (rrWorld * vec4(position, 1.)).xyz; wn = mat3(rrWorld) * normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 wp; varying vec3 wn; uniform sampler2D surf; uniform float size;')
+      .replace('#include <map_fragment>', 'vec3 an = abs(wn); vec2 wuv = an.y > an.x && an.y > an.z ? wp.xz : (an.x > an.z ? wp.zy : wp.xy); diffuseColor.rgb *= texture2D(surf, wuv / size).r;');
+  };
+  mat.customProgramCacheKey = () => 'surface';
+  return mat;
+}
+const groups = new Map(), tops = [];
+for (const r of D.rows) {
+  const k = r[0] + ',' + r[1] + ',' + r[10];
+  groups.has(k) ? groups.get(k).push(r) : groups.set(k, [r]);
+}
+const mats = D.mats.map(material), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+for (const [k, list] of groups) {
+  const [shape, mat, top] = k.split(',').map(Number);
+  const mesh = new THREE.InstancedMesh(geo[shape], mats[mat], list.length);
+  list.forEach((r, i) => mesh.setMatrixAt(i, M.compose(V(r[2], r[3], r[4]), Q.setFromAxisAngle(Z, r[8] * Math.PI / 180), new THREE.Vector3(r[6] / 100, r[7] / 100, r[5] / 100))));
+  mesh.computeBoundingSphere();
+  scene.add(mesh);
+  if (top) tops.push(mesh);
+}
+// ---- writing on the walls
+for (const [text, x, y, z, yaw, size, r, g, b] of D.texts) {
+  const c = document.createElement('canvas'), p = c.getContext('2d'), font = '400 90px Lalezar,Impact,sans-serif';
+  p.font = font; c.width = p.measureText(text).width + 24; c.height = 120;
+  p.font = font; p.fillStyle = `rgb(${r},${g},${b})`; p.textBaseline = 'middle'; p.textAlign = 'center'; p.direction = 'ltr';
+  p.fillText(text, c.width / 2, 64);
+  const h = size / 100 * 1.25, a = yaw * Math.PI / 180;
+  const s = new THREE.Mesh(new THREE.PlaneGeometry(h * c.width / c.height, h), new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true, fog: false, color: '#c9c2bb'}));
+  s.position.copy(V(x, y, z)); s.rotation.y = Math.atan2(Math.sin(a), -Math.cos(a));
+  scene.add(s);
+}
+// ---- lights: only the nearest few are switched on
+const TINT = {red: '#ff3a26', warm: '#ffc27a', sick: '#dce27c', blue_cold: '#7ba8ff'};
+const pool = Array.from({length: touch ? 5 : 9}, () => { const l = new THREE.PointLight(0xffffff, 0, 1, 1.6); scene.add(l); return l; });
+const lamps = D.lights.map((l) => ({at: V(l[0], l[1], l[2]), color: new THREE.Color(TINT[l[3]]), power: l[4] * .028, reach: l[5] / 100 * 1.25}));
+const torch = new THREE.SpotLight('#fff1da', 45, 45, .5, .55, 1.3);
+scene.add(torch, torch.target);
+let torchOn = true, lightAt = 0;
+function relight(now) {
+  if (now < lightAt) return;
+  lightAt = now + 250;
+  const near = lamps.map((l) => [l.at.distanceTo(cam.position) / l.reach, l]).sort((a, b) => a[0] - b[0]);
+  pool.forEach((p, i) => { const l = near[i][1]; p.position.copy(l.at); p.color.copy(l.color); p.intensity = l.power; p.distance = l.reach; });
+}
+// ---- walking against the solid pieces
+const CELL = 400, grid = new Map();
+const solids = D.rows.filter((r) => r[9] && !r[8]).map((r) => [r[2] - r[5] / 2, r[3] - r[6] / 2, r[4] - r[7] / 2, r[2] + r[5] / 2, r[3] + r[6] / 2, r[4] + r[7] / 2]);
+for (const s of solids) for (let i = Math.floor(s[0] / CELL); i <= Math.floor(s[3] / CELL); i++) for (let j = Math.floor(s[1] / CELL); j <= Math.floor(s[4] / CELL); j++) {
+  const k = i + ',' + j; grid.has(k) ? grid.get(k).push(s) : grid.set(k, [s]);
+}
+function near(x, y, r) {
+  const set = new Set();
+  for (const i of new Set([Math.floor((x - r) / CELL), Math.floor((x + r) / CELL)])) for (const j of new Set([Math.floor((y - r) / CELL), Math.floor((y + r) / CELL)])) for (const s of grid.get(i + ',' + j) || []) if (s[0] < x + r && s[3] > x - r && s[1] < y + r && s[4] > y - r) set.add(s);
+  return set;
+}
+const me = {x: 0, y: 0, z: 0, fall: 0, yaw: 0, pitch: 0};
+const blocked = (x, y) => { for (const s of near(x, y, 28)) if (s[2] < me.z + 172 && s[5] > me.z + 45) return true; return false; };
+function walk(dx, dy, dt) {
+  const n = Math.ceil(Math.hypot(dx, dy) / 20) || 1;
+  for (let i = 0; i < n; i++) {
+    if (!blocked(me.x + dx / n, me.y)) me.x += dx / n;
+    if (!blocked(me.x, me.y + dy / n)) me.y += dy / n;
+    settle(i ? 0 : dt);
+  }
+}
+function settle(dt) {
+  let floor = -1e9;
+  for (const s of near(me.x, me.y, 18)) if (s[5] <= me.z + 46 && s[5] > floor) floor = s[5];
+  if (floor < -1e8) return;
+  if (floor >= me.z - 46) { me.z = floor; me.fall = 0; } else { me.fall += 980 * dt; me.z = Math.max(floor, me.z - me.fall * dt); }
+}
+// ---- modes: over (from above), walk, cam
+let mode = 'over', fixed = null, orbit = {a: .55, tilt: .85, far: 250, touched: false}, eye = 0;
+function show(m) {
+  mode = m;
+  cam.clearViewOffset();
+  const over = m === 'over';
+  tops.forEach((t) => { t.visible = !over; });
+  scene.fog = over ? null : fog;
+  sky.intensity = over ? 2.6 : .42;
+  renderer.toneMappingExposure = over ? 1.15 : 1.5;
+  $('home').hidden = !over; $('bar').hidden = over; $('list').hidden = true; $('hint').hidden = over;
+  $('hint').textContent = m === 'cam' ? 'كاميرا مراقبة. اختر مكان عشان ترجع تمشي.' : touch ? 'نص الشاشة اليسار للمشي، واليمين للنظر' : 'W A S D للمشي، Shift للجري، والماوس للنظر (اضغط على الشاشة)';
+  cam.near = over ? 4 : .12; cam.far = over ? 1200 : 400;
+  cam.fov = m === 'cam' ? fixed[7] : over ? 45 : 75;
+  resize();
+}
+function enter(name) {
+  const r = D.rooms.find((q) => q[0] === name), s = SPOTS[name];
+  Object.assign(me, {x: s[0], y: s[1], z: name === 'DeepStairs' ? 451 : r[5] + 1, yaw: s[2], pitch: 0, fall: 0});
+  settle(0); eye = me.z; show('walk'); lightAt = 0;
+}
+function roomAt(x, y, z) { const r = D.rooms.find((q) => x > q[1] && x < q[3] && y > q[2] && y < q[4] && z > q[5] - 30 && z < q[5] + q[6]); return r ? NAMES[r[0]] : ''; }
+const list = $('list');
+function section(title, items) {
+  const h = document.createElement('h2'), row = document.createElement('div');
+  h.textContent = title; row.className = 'row';
+  for (const [t, f] of items) { const b = document.createElement('button'); b.textContent = t; b.onclick = f; row.append(b); }
+  list.append(h, row);
+}
+section('الأماكن', Object.keys(NAMES).filter((n) => SPOTS[n]).map((n) => [NAMES[n], () => enter(n)]));
+section('كاميرات المراقبة', D.cams.map((c, i) => [(i + 1) + ' ' + NAMES[c[0].split('_')[1]], () => { fixed = c; show('cam'); }]));
+$('places').onclick = () => { list.hidden = !list.hidden; $('hint').hidden = !list.hidden; const top = $('bar').offsetHeight + 4; list.style.cssText = `top:${top}px;max-height:calc(100% - ${top + 14}px)`; if (document.pointerLockElement) document.exitPointerLock(); };
+$('up').onclick = () => show('over');
+$('go').onclick = () => enter('Lobby');
+$('lamp').onclick = () => { torchOn = !torchOn; $('lamp').classList.toggle('on', torchOn); };
+$('lamp').classList.add('on');
+// ---- keys, mouse, touch
+const keys = {};
+addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyF' && !e.repeat) $('lamp').click(); if (mode === 'walk' && /Arrow|Space/.test(e.code)) e.preventDefault(); });
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+const view = $('view'), ptr = new Map(), stick = {x: 0, y: 0};
+const turn = (dx, dy, k) => { me.yaw += dx * k; me.pitch = Math.max(-85, Math.min(85, me.pitch - dy * k)); };
+view.addEventListener('pointerdown', (e) => {
+  list.hidden = true; $('hint').hidden = mode === 'over';
+  view.setPointerCapture(e.pointerId);
+  const move = mode === 'walk' && e.pointerType === 'touch' && e.clientX < innerWidth / 2;
+  ptr.set(e.pointerId, {x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, move});
+  if (move) { $('stick').hidden = false; $('stick').style.cssText = `left:${e.clientX - 60}px;top:${e.clientY - 60}px`; }
+  if (mode === 'walk' && e.pointerType === 'mouse') { try { view.requestPointerLock()?.catch?.(() => {}); } catch { /* dragging still turns the view */ } }
+});
+view.addEventListener('pointermove', (e) => {
+  if (document.pointerLockElement === view) { turn(e.movementX, e.movementY, .12); return; }
+  const p = ptr.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.x = e.clientX; p.y = e.clientY;
+  if (p.move) {
+    const ox = Math.max(-1, Math.min(1, (p.x - p.x0) / 50)), oy = Math.max(-1, Math.min(1, (p.y - p.y0) / 50));
+    stick.x = ox; stick.y = -oy; $('stick').firstElementChild.style.transform = `translate(${ox * 36}px,${oy * 36}px)`;
+  } else if (mode === 'over') {
+    orbit.touched = true; orbit.a -= dx * .005; orbit.tilt = Math.max(.25, Math.min(1.5, orbit.tilt + dy * .004));
+  } else turn(-dx, -dy, .25);
+});
+const lift = (e) => { const p = ptr.get(e.pointerId); if (p?.move) { stick.x = stick.y = 0; $('stick').hidden = true; } ptr.delete(e.pointerId); };
+view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
+view.addEventListener('wheel', (e) => { if (mode === 'over') { e.preventDefault(); orbit.far = Math.max(60, Math.min(330, orbit.far * (1 + Math.sign(e.deltaY) * .08))); } }, {passive: false});
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .05); last = now;
+  if (mode === 'over') {
+    if (!orbit.touched && !still) orbit.a += dt * .04;
+    const far = orbit.far * Math.max(1, 1.25 / cam.aspect), mid = V(10000, -1000, 0);
+    cam.position.set(mid.x + far * Math.cos(orbit.tilt) * Math.sin(orbit.a), far * Math.sin(orbit.tilt), mid.z + far * Math.cos(orbit.tilt) * Math.cos(orbit.a));
+    cam.lookAt(mid.x, -12, mid.z);
+    cam.setViewOffset(innerWidth, innerHeight, 0, innerHeight * .11, innerWidth, innerHeight);   // keeps the map above the title
+  } else if (mode === 'cam') {
+    cam.position.copy(V(fixed[1], fixed[2], fixed[3])); cam.lookAt(V(fixed[4], fixed[5], fixed[6]));
+    $('where').textContent = 'CAM ' + fixed[0][3];
+  } else {
+    let f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + stick.y, s = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stick.x;
+    const n = Math.max(1, Math.hypot(f, s)), v = (keys.ShiftLeft || keys.ShiftRight || Math.hypot(stick.x, stick.y) > .95 ? 1150 : 480) * dt / n, a = me.yaw * Math.PI / 180;
+    walk((f * Math.cos(a) - s * Math.sin(a)) * v, (f * Math.sin(a) + s * Math.cos(a)) * v, dt);
+    eye += (me.z - eye) * Math.min(1, dt * 14);
+    cam.position.copy(V(me.x, me.y, eye + 162));
+    const p = me.pitch * Math.PI / 180;
+    cam.lookAt(cam.position.clone().add(V(Math.cos(a) * Math.cos(p) * 100, Math.sin(a) * Math.cos(p) * 100, Math.sin(p) * 100)));
+    $('where').textContent = roomAt(me.x, me.y, me.z + 50);
+  }
+  torch.visible = torchOn && mode === 'walk';
+  torch.position.copy(cam.position); torch.position.y -= .25;
+  torch.target.position.copy(cam.position).add(cam.getWorldDirection(new THREE.Vector3()).multiplyScalar(10));
+  relight(now);
+  renderer.render(scene, cam);
+  requestAnimationFrame(frame);
+}
+window.walkTest = {me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
+$('about').textContent = `${D.area.toLocaleString('en')} متر مربع و${D.rooms.length} مكان متصل، من مسرح العائلة لين مقبرة الدمى تحت الأرض. لف الخريطة بالسحب، أو ادخل وامش فيها.`;
+$('go').disabled = false;
+show('over');
+requestAnimationFrame(frame);
+</script></body></html>

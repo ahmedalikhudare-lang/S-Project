@@ -19,7 +19,6 @@ MATS = "/Game/RedRooms/Materials/Greybox"
 PICTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Tools", "map_textures")
 MESH, MAT = {}, {}
 TAG = "RR_GREYBOX"
-DOLL_COLORS = {"Father": "red", "Mother": "pink", "Child": "blue"}
 LIGHT_COLORS = {"red": (255, 40, 25), "warm": (255, 190, 120), "sick": (215, 225, 120), "blue_cold": (120, 165, 255)}
 
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -143,6 +142,9 @@ def lamp(i, d):
     c.set_attenuation_radius(d["radius"])
     r, g, b = LIGHT_COLORS[d["color"]]
     c.set_light_color(unreal.LinearColor(r / 255.0, g / 255.0, b / 255.0, 1.0))
+    # far lights are not drawn at all: the factory has over a hundred of them
+    c.set_editor_property("max_draw_distance", 9000.0)
+    c.set_editor_property("max_distance_fade_range", 1500.0)
     c.set_cast_shadows(spot)      # one shadow light in the whole map keeps it cheap
 
 
@@ -216,14 +218,13 @@ def build():
             for i, (place, p, yaw) in enumerate(nodes):
                 spawn(unreal.TargetPoint, "%s_%d_%s" % (doll, i, place), "Dolls/" + doll, p, (0, yaw, 0),
                       ("RR_NODE", doll, "Step%d" % i, place))
-            w, h = L.DOLL_SIZE[doll]
-            p = nodes[0][1]
-            body = block("DOLL_" + doll, "Dolls", (p[0], p[1], p[2] + h * .4), (w, w * .6, h * .8), DOLL_COLORS[doll],
-                         rot=(0, nodes[0][2], 0), solid=False, movable=True, tags=("RR_DOLL", doll))
-            head = block("DOLL_%s_Head" % doll, "Dolls", (p[0], p[1], p[2] + h * .9), (h * .2,) * 3, "cream", "Sphere",
-                         solid=False, movable=True)
+            # one invisible root at the feet carries every part, so moving the root moves the doll
+            root = spawn(unreal.StaticMeshActor, "DOLL_" + doll, "Dolls", nodes[0][1], (0, nodes[0][2], 0), ("RR_DOLL", doll))
+            root.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
             keep = unreal.AttachmentRule.KEEP_WORLD
-            head.attach_to_actor(body, "", keep, keep, keep, False)
+            for part in L.DOLL_PARTS[doll]:
+                a = block("DOLL_" + part["name"], "Dolls/%s/Parts" % doll, part["c"], part["s"], part["color"], part["shape"], solid=False, movable=True)
+                a.attach_to_actor(root, "", keep, keep, keep, False)
         for i, p in enumerate(L.CHASE):
             spawn(unreal.TargetPoint, "Chase_%02d" % i, "Chase", p, tags=("RR_CHASE",))
         spawn(unreal.PlayerStart, "Start_Studio", "Studio", L.PLAYER["p"], (0, L.PLAYER["yaw"], 0))
