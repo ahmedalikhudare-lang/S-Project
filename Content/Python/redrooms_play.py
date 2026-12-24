@@ -3,6 +3,8 @@
 Nights 1 to 4, at the desk:  A / W / D look left / up / right (S looks back at the screens),
 E opens the cameras and 1..7 picks one, hold Space to close your eyes, hold H to hide.
 For the father, take your hands off the keyboard and the mouse.
+K turns your real camera and microphone on or off (needs the RedRoomsSense plugin built): then closing
+your real eyes, leaving the picture and keeping still and quiet do what Space, H and hands-off do.
 PageUp skips to the next night (for testing).
 Night 5, in the factory:  W A S D walk, mouse looks, Shift runs, Space jumps, C or Ctrl crouches.
 
@@ -69,6 +71,34 @@ def _night(n):
         S.update(mode="desk", desk=S["night_mod"].Night(S["L"], n), look="front", mon=False, cam=0, stat=dict(clock="12 AM", power=100, viewers=0), cues=set(), placed=False, poll="", signal=True)
 
 
+def _sense(world, pc):
+    """What the real camera and microphone see: (eyes closed, hidden, moving or loud), or None while they are off.
+
+    Nothing here can lose the night by itself: with no plugin, no camera or a camera that stopped, the keys rule."""
+    kind = getattr(unreal, "RedRoomsSenseSubsystem", None)
+    if kind is None:
+        if _pressed(pc, "K"):
+            S["flash"], S["until"] = "NO SENSOR: BUILD THE RedRoomsSense PLUGIN FIRST", S["clock"] + 4
+        return None
+    sub = unreal.SubsystemBlueprintLibrary.get_game_instance_subsystem(world, kind)
+    if not sub:
+        return None
+    if _pressed(pc, "K"):
+        S["sense"] = not S.get("sense")
+        if S["sense"]:
+            S["sense"] = bool(sub.start_sense(0))
+        else:
+            sub.stop_sense()
+        S["flash"], S["until"] = "CAMERA ON" if S["sense"] else "CAMERA OFF (KEYS ONLY)", S["clock"] + 3
+    if not S.get("sense"):
+        return None
+    st = sub.get_state()
+    get = st.get_editor_property
+    if not get("camera_ok"):
+        return None
+    return (bool(get("eyes_closed")) and bool(get("face_visible")), not get("face_visible"), bool(get("moving")) or (bool(get("mic_ok")) and bool(get("speaking"))))
+
+
 def _pressed(pc, name):
     """True on the frame the key goes down."""
     down = pc.is_input_key_down(_key(name))
@@ -107,6 +137,9 @@ def _desk(world, pc, pawn, dt):
         _night(S["night"] + 1)
         return
     eyes, hide = pc.is_input_key_down(_key("SpaceBar")), pc.is_input_key_down(_key("H"))
+    real = _sense(world, pc)
+    if real:
+        eyes, hide, moved = eyes or real[0], hide or real[1], moved or real[2]
     if hide != S["was"].get("hide", False):
         S["was"]["hide"], moved = hide, True
     if hide or stat["power"] <= 0:
@@ -143,7 +176,7 @@ def _desk(world, pc, pawn, dt):
     pc.set_control_rotation(unreal.Rotator(roll=0, pitch=-60 if hide else 12 if S["desk"].over == "lost" else pitch, yaw=yaw))
     sound_only = S["mon"] and (S["cam"] == 6 or not S["signal"])
     fade.set_manual_camera_fade(1.0 if eyes or sound_only else .6 if hide else 0.0, BLACK, False)
-    line = "NIGHT %d    %s    POWER %d%%    %s WATCHING" % (S["night"], stat["clock"], stat["power"], format(stat["viewers"], ","))
+    line = "NIGHT %d    %s    POWER %d%%    %s WATCHING%s" % (S["night"], stat["clock"], stat["power"], format(stat["viewers"], ","), "    CAM 00: YOU" if real else "")
     if S["mon"]:
         line += "\nredrooms.onion/live    CAM %d%s    (1-7 change, E closes)" % (S["cam"] + 1, "  NO SIGNAL" if not S["signal"] else "  AUDIO ONLY" if sound_only else "")
     if S["poll"]:
