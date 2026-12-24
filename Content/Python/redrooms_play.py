@@ -80,7 +80,10 @@ def _sense(world, pc):
         if _pressed(pc, "K"):
             S["flash"], S["until"] = "NO SENSOR: BUILD THE RedRoomsSense PLUGIN FIRST", S["clock"] + 4
         return None
-    sub = unreal.SubsystemBlueprintLibrary.get_game_instance_subsystem(world, kind)
+    game = unreal.GameplayStatics.get_game_instance(world)
+    if S.get("sensor_of") != game:       # the subsystem that belongs to this run of the game
+        S.update(sensor_of=game, sensor=next((o for o in unreal.ObjectIterator(kind) if o.get_outer() == game), None), sense=False)
+    sub = S["sensor"]
     if not sub:
         return None
     if _pressed(pc, "K"):
