@@ -1,0 +1,10 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "RED ROOMS Sense",
+	"Description": "Reads the player's camera and microphone inside the game: face, eyes, blinks, movement and voice. Nothing is recorded or sent.",
+	"Category": "Game",
+	"CanContainContent": false,
+	"Modules": [ { "Name": "RedRoomsSense", "Type": "Runtime", "LoadingPhase": "Default", "PlatformAllowList": [ "Win64" ] } ]
+}
