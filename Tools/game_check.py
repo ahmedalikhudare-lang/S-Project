@@ -89,6 +89,35 @@ for c in P.CHASES:
     lost, s = flee(c, 600, 240, detour=3000)
     check(not lost, "%s: five seconds lost in a dead end means caught" % c["id"])
 
+# lifts: they come to your floor, carry you to the other one, and work both ways
+def ride(v, g, z, t=0.0):
+    x, y = (v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2
+    while t < 30:
+        st = g.lift[v["id"]]
+        g.step(.05, x, y, z)
+        t += .05
+        z = st["z"] if st["ride"] else z
+        if st["ride"] and st["z"] == st["goal"] and st["wait"] <= 0:
+            return z, t
+    return z, t
+
+
+ok, slow = True, 0.0
+for v in P.LIFTS:
+    g = G.Game(L, god=True)
+    x, y = (v["x0"] + v["x1"]) / 2, (v["y0"] + v["y1"]) / 2
+    for _ in range(200):                # standing beside it on the upper floor calls it up
+        g.step(.05, x + 400, y + 400, v["hi"] - 12)
+    called = g.lift[v["id"]]["z"] == v["hi"]
+    z, t = ride(v, g, v["hi"])          # ride down
+    down = z == v["lo"]
+    for _ in range(10):
+        g.step(.05, x + 400, y + 400, v["lo"] - 12)
+    z, t = ride(v, g, v["lo"])          # and up again
+    ok, slow = ok and called and down and z == v["hi"], max(slow, t)
+check(ok and len(P.LIFTS) == 8, "%d lifts are called to your floor and carry you both ways (the longest ride takes %.0f s)" % (len(P.LIFTS), slow))
+heights = sorted({round(v["hi"] - L.F - 12) for v in P.LIFTS})
+check(heights == [P.STOREY, 2 * P.STOREY], "floor 2 is %d cm up and floor 3 is %d cm up" % tuple(heights))
 # missions: taking every item opens its door, in order, and the lift ends the game
 g = G.Game(L, god=True)
 opened, order = [], []

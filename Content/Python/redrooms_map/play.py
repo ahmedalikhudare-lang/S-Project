@@ -13,6 +13,7 @@ box, light, F, T, ROOMS = L.box, L.light, L.F, L.T, L.ROOMS
 DYN = {}          # id of a thing that moves in play -> where its pivot starts (x, y, z)
 ITEMS, MISSIONS, LOCKS = [], [], {}
 ZONES, CRUSH, LASER, JUMPS = [], [], [], []
+LIFTS, STOREY = [], 420    # lifts that carry the player between floors; a floor is 4.2 m above the one below
 CHECK, WALK, TOUR = {}, {}, []
 TOY = ("red", "blue", "yellow", "pink", "green", "pearl")
 
@@ -280,6 +281,65 @@ def bridge(rm, tag, c0, d):
     return 12
 
 
+def floors(rm, tag, c0, d, top=3):
+    """A building inside the hall: a lift up to floor 2 (and another to floor 3), a walk along each floor
+    with the factory below, and a lift back down. The lifts are called by the game to the floor you are on."""
+    at, put, rect = frame(rm, tag, c0, d)
+    z0, yaw = ROOMS[rm]["z"], {(1, 0): 0, (0, 1): 90, (-1, 0): 180, (0, -1): 270}[d]
+    deck = 700 if top == 2 else 600
+    end = 300 + (top - 1) * (deck + 300)
+    look = (("w_office", "wood", "lamp_warm"), ("w_lab", "steel", "lamp_green"))
+
+    def lift(n, s, lo, hi):
+        ident = "%s_%s_L%d" % (rm, tag, n)
+        x, y = at(s + 150)
+        put("Lift%d_Pad" % n, s + 150, 0, lo, 284, 284, 12, "hazard", solid=True, dyn=ident)
+        put("Lift%d_Rim" % n, s + 150, 0, lo + 12, 240, 240, 2, "yellow", dyn=ident)
+        for k in (-1, 1):
+            put("Lift%d_Rail%d" % (n, k), s + 150, 138 * k, lo + 12, 284, 6, 96, "yellow", dyn=ident)
+            for e in (-1, 1):
+                put("Lift%d_Post%d%d" % (n, k, e), s + 150 + 146 * e, 146 * k, 0, 10, 10, max(lo, hi) + 300, "black")
+        put("Lift%d_Lamp" % n, s + 150, 0, max(lo, hi) + 296, 60, 60, 8, "lamp_warm")
+        light(rm, x, y, max(lo, hi) + 250, "warm", 380, 900)
+        r = rect(s + 8, s + 292, 142)
+        LIFTS.append(dict(id=ident, p=DYN[ident], x0=r["x0"], y0=r["y0"], x1=r["x1"], y1=r["y1"], lo=z0 + lo + 12, hi=z0 + hi + 12))
+
+    s = 0
+    for f in range(2, top + 1):
+        base, h = (f - 2) * STOREY, (f - 1) * STOREY
+        lift(f - 1, s, base, h)
+        wall, floor, lamp = look[(f - 2) % 2]
+        # the storey below this floor is a closed block: you cannot walk under it
+        put("Storey%d" % f, s + 300 + (deck + (300 if f < top else 0)) / 2, 0, 0, deck + (300 if f < top else 0), 300, h, wall, solid=True)
+        put("Floor%d" % f, s + 300 + deck / 2, 0, h, deck, 300, 2, floor)
+        put("Roof%d" % f, s + 300 + deck / 2, 0, h + 300, deck + 40, 340, 10, "black")
+        put("Back%d" % f, s + 300 + deck / 2, -147, h, deck, 6, 300, wall)
+        for a in range(3):      # lit windows in the wall, and the open side looks down on the hall
+            put("Window%d_%d" % (f, a), s + 300 + deck * (a + .5) / 3, -143, h + 130, 90, 3, 90, lamp)
+        put("Rail%d" % f, s + 300 + deck / 2, 147, h + 100, deck, 6, 8, "yellow")
+        put("RailMid%d" % f, s + 300 + deck / 2, 147, h + 52, deck, 4, 5, "yellow")
+        for a in range(0, deck + 1, 150):
+            put("RailPost%d_%d" % (f, a), s + 300 + a, 147, h, 8, 6, 104, "yellow")
+        for a in range(2):      # somebody lives up here
+            x, y = at(s + 300 + deck * (a + .5) / 2, -95)
+            put("Desk%d_%d" % (f, a), s + 300 + deck * (a + .5) / 2 - 110, -105, h, 120, 60, 72, "brown")
+            figure(rm, "%s_Tenant%d_%d" % (tag, f, a), x, y, h, 150 + 12 * a, TOY[(f + a) % 6], "gold", (yaw + 90) % 360, eyes="lamp_red" if a else "black")
+        mx, my = at(s + 300 + deck / 2)
+        light(rm, mx, my, h + 250, "warm" if f == 2 else "green", 420, 900)
+        nx, ny = at(s + 302)
+        sign(rm, "%s_No%d" % (tag, f), "FLOOR %d" % f, at(s + 300 + deck / 2, -140)[0], at(s + 300 + deck / 2, -140)[1], h + 250, yaw + 90, 44, (255, 205, 80))
+        s += 300 + deck
+    lift(top, s, 0, (top - 1) * STOREY)
+    high = (top - 1) * STOREY
+    for k in (-1, 1):       # unseen walls keep you on the building
+        put("Side%d" % k, end / 2, 149 * k, 0, end, 4, high + 150, "trim", solid=True, hidden=True)
+    put("Stop", end - 2, 0, 200, 4, 300, high - 60, "trim", solid=True, hidden=True)      # out only at the bottom
+    put("Stop_Bar", end - 2, 0, 200, 6, 300, 12, "hazard")
+    x, y = at(-40)
+    sign(rm, tag + "_Up", "LIFT", at(8)[0], at(8)[1], 330, yaw + 180, 50, (120, 255, 140))
+    return end // 100
+
+
 def hall(rm, prev, nxt, vias=(), want=()):
     """Lays the fenced path through a hall, from the door it is entered by to the door that leads on."""
     r, z = ROOMS[rm], ROOMS[rm]["z"]
@@ -348,12 +408,13 @@ def hall(rm, prev, nxt, vias=(), want=()):
             side = [(c[0] - d[1] * e, c[1] + d[0] * e) for e in (-2, 2)]
             good = wide[c[0]][c[1]] and c not in used and not any(q in walk for q in side) and not any((c[0] + a, c[1] + b) in used for a in (-1, 0, 1) for b in (-1, 0, 1))
             streak = streak + 1 if good else 0
-            if todo and streak >= {"bridge": 12, "parkour": 12}.get(todo[0][0], 13):
+            need = lambda t: {"bridge": 12, "parkour": 12, "floors": 15 if t[1:] == (2,) else 22}.get(t[0], 13)      # noqa: E731
+            if todo and streak >= need(todo[0]):
+                size = need(todo[0])
                 kind, *arg = todo.pop(0)
-                size = {"bridge": 12, "parkour": 12}.get(kind, 13)
                 first = cs[m - size + 1]
                 n_ch += 1
-                {"lasers": lasers, "crushers": crushers, "parkour": parkour, "bridge": bridge}[kind](rm, "%s%d" % (kind.title(), n_ch), first, d, *arg)
+                {"lasers": lasers, "crushers": crushers, "parkour": parkour, "bridge": bridge, "floors": floors}[kind](rm, "%s%d" % (kind.title(), n_ch), first, d, *arg)
                 used.update(cs[m - size + 1:m + 1])
                 placed.append(kind)
                 streak = -3
@@ -458,7 +519,7 @@ TOUR += _p
 mission("wheel", "ToyTown", "PULL THE LEVER OF THE BIG WHEEL", "اسحب ذراع العجلة الكبيرة", "lever", _v, ("ToyTown", "Avenue"), keep=True)
 _p, _v = hall("Avenue", "ToyTown", "Lobby", want=(("bridge",), ("lasers", True), ("parkour", "volt", "shocked")))
 TOUR += _p
-_p, _v = hall("Lobby", "Avenue", "Offices", vias=((4500, -2950), (3000, -4850)))
+_p, _v = hall("Lobby", "Avenue", "Offices", vias=((4500, -2950), (3000, -4850)), want=(("floors", 2),))
 TOUR += _p
 mission("tickets", "Lobby", "FIND 2 TICKETS", "دوّر على تذكرتين", "ticket", _v, ("Lobby", "Offices"))
 _p, _v = hall("Offices", "Lobby", "Cafeteria")
@@ -467,14 +528,14 @@ _p, _v = hall("Cafeteria", "Offices", "Esc1Top_01_Vent", vias=((6080, -9500),))
 TOUR += _p
 mission("tool", "Cafeteria", "TAKE THE SCREWDRIVER FROM THE CASHIER", "خذ المفك من عند الكاشير", "tool", _v, ("Cafeteria", "Esc1Top_01_Vent"))
 TOUR += run_tour("Esc1Top") + [(400, -8900), (400, E.low), (600, E.low)] + run_tour("Esc1") + [(20700, -7000), (20700, E.up_top), (20250, E.up_top)]
-_p, _v = hall("Power", "EscapeExit", "Molding", vias=((19000, -10300), (16500, -9300), (16500, -5600)), want=(("parkour", "volt", "shocked"),))
+_p, _v = hall("Power", "EscapeExit", "Molding", vias=((19000, -10300), (16500, -9300), (16500, -5600)), want=(("floors", 3), ("parkour", "volt", "shocked")))
 TOUR += _p
 mission("power", "Power", "SWITCH ON 3 BREAKERS", "شغّل 3 قواطع كهرب", "lever", _v, ("Power", "Molding"), keep=True)
 _p, _v = hall("Molding", "Power", "Assembly", vias=((11000, -7900),), want=(("crushers",), ("parkour", "lava", "burned")))
 TOUR += _p
 _p, _v = hall("Assembly", "Molding", "Warehouse", want=(("bridge",), ("crushers",), ("lasers", True), ("parkour", "toxic", "fell")))
 TOUR += _p
-_p, _v = hall("Warehouse", "Assembly", "Painting", vias=((8600, 5900),), want=(("lasers",), ("bridge",)))
+_p, _v = hall("Warehouse", "Assembly", "Painting", vias=((8600, 5900),), want=(("lasers",), ("floors", 3)))
 TOUR += _p
 mission("card", "Warehouse", "FIND THE BLUE CARD", "دوّر على البطاقة الزرقا", "card", _v, ("Warehouse", "Painting"))
 _p, _v = hall("Painting", "Warehouse", "Lab", vias=((17000, 6600),), want=(("parkour", "toxic", "fell"), ("crushers",)))

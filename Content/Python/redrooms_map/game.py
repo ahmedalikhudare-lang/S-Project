@@ -4,6 +4,7 @@ Each frame the engine says where the player's feet are; step() answers with what
   ["move", id, x, y, z, yaw]   put a moving thing there        ["gone", id]          it was taken
   ["tp", x, y, z, yaw]         put the player there            ["end"]               the game is won
   ["hud", english, arabic]     the line that stays on screen   ["flash", en, ar]     a line shown for a moment
+  ["move", lift, ...]          lifts go to the floor you are on, and carry you when you stand on them
   ["viewers", count]           the stream never stopped        ["chat", en, ar]      what the viewers write
 The same file runs inside Unreal (redrooms_play.py) and inside the browser page."""
 import math
@@ -40,6 +41,7 @@ class Game:
         self.chase = {c["id"]: dict(on=False, s=0.0, wait=0.0) for c in self.P.CHASES}
         self.hud, self.over, self.armed, self.deaths = None, False, False, 0
         self.seen, self.said, self.talk = None, 0, 5.0
+        self.lift = {v["id"]: dict(z=v["lo"], goal=v["lo"], ride=False, wait=0.0) for v in self.P.LIFTS}
 
     def say(self, out, kind):
         self.said += 1
@@ -118,6 +120,20 @@ class Game:
             out.append(["move", ident, k["p"][0], k["p"][1], k["p"][2] + k["h"] * u, 0])
             if u >= 1:
                 del self.opening[ident]
+        for v in P.LIFTS:
+            if abs(v["x0"] - x) > 4000 or abs(v["y0"] - y) > 4000:
+                continue
+            st = self.lift[v["id"]]
+            on = v["x0"] < x < v["x1"] and v["y0"] < y < v["y1"] and st["z"] - 20 <= z < st["z"] + 100
+            if on and not st["ride"]:       # stepping on sends it to its other floor
+                st.update(ride=True, wait=.7, goal=v["hi"] if st["z"] < (v["lo"] + v["hi"]) / 2 else v["lo"])
+            elif not on:                    # empty, it comes to the floor you stand on
+                st.update(ride=False, goal=v["lo"] if abs(z + 12 - v["lo"]) < abs(z + 12 - v["hi"]) else v["hi"])
+            if st["wait"] > 0:
+                st["wait"] -= dt
+            elif st["z"] != st["goal"]:
+                st["z"] = min(st["z"] + 160 * dt, st["goal"]) if st["goal"] > st["z"] else max(st["z"] - 160 * dt, st["goal"])
+            out.append(["move", v["id"], v["p"][0], v["p"][1], v["p"][2] + st["z"] - v["lo"], 0])
         for c in P.CRUSH:
             if abs(c["x0"] - x) > 4000 or abs(c["y0"] - y) > 4000:
                 continue

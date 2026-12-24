@@ -35,7 +35,7 @@ for p in L.PIECES:
             seen.append((p["name"], (p["c"][0], p["c"][1] + t * math.cos(a), p["c"][2] + t * math.sin(a)), (s[0], s[1] / 12, 24), p["color"]))
         continue
     seen.append((p["room"] + "/" + p["name"], p["c"], s, p["color"]))
-    if p["solid"] and not p.get("dyn") and not p["name"].startswith("Bridge"):
+    if p["solid"] and not p.get("dyn") and not p["name"].startswith(("Bridge", "Floors")):
         solid.append((p["room"] + "/" + p["name"], p["c"], s, p["color"]))
 lo = np.array([[c[i] - s[i] / 2 for i in range(3)] for _, c, s, _ in solid])
 hi = np.array([[c[i] + s[i] / 2 for i in range(3)] for _, c, s, _ in solid])

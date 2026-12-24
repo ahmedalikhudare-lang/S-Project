@@ -444,7 +444,7 @@ function frame(now) {
   renderer.render(scene, cam);
   requestAnimationFrame(frame);
 }
-window.walkTest = {desk, night, look, screen, pick, hold, deskStep, hop, play, dynOf, tour: D.tour, jumps: D.jumps, rules, won: () => won, hud: () => $('hud').textContent, jump, RUNS, blocked, route: D.route, where: () => roomAt(me.x, me.y, me.z + 50), me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
+window.walkTest = {lifts: D.play.LIFTS, desk, night, look, screen, pick, hold, deskStep, hop, play, dynOf, tour: D.tour, jumps: D.jumps, rules, won: () => won, hud: () => $('hud').textContent, jump, RUNS, blocked, route: D.route, where: () => roomAt(me.x, me.y, me.z + 50), me, enter, show, walk, keys, info: renderer.info, camera: (i) => { fixed = D.cams[i]; show('cam'); }};
 $('about').textContent = 'أنت تبث على الدارك ويب من قبو تحت مصنع ألعاب. أربع ليالي على المكتب: راقب الدمى بالكاميرات، واتبع القوانين الثلاث، وخل المشاهدين عندك. في الليلة الخامسة الموقع يسحبك داخل المصنع وتهرب.';
 $('run').disabled = false; $('go').disabled = false; $('go').textContent = 'ابدأ الليلة ' + (saved() < 5 ? saved() : 1);
 show('over');

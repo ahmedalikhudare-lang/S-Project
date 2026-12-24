@@ -133,6 +133,7 @@ export class Game {
     this.chase = {}; for (const c of this.P.CHASES) this.chase[c.id] = {on: false, s: 0, wait: 0};
     this.hud = null; this.over = false; this.armed = false; this.deaths = 0;
     this.seen = null; this.said = 0; this.talk = 5;
+    this.lift = {}; for (const v of this.P.LIFTS) this.lift[v.id] = {z: v.lo, goal: v.lo, ride: false, wait: 0};
   }
   say(out, kind) { this.said += 1; const c = this.D.gameChat[kind]; out.push(['chat', ...c[this.said % c.length]]); }
   room(x, y, z) {
@@ -183,6 +184,16 @@ export class Game {
       const k = this.locks[id], u = this.opening[id] = Math.min(this.opening[id] + dt / 1.5, 1);
       out.push(['move', id, k.p[0], k.p[1], k.p[2] + k.h * u, 0]);
       if (u >= 1) delete this.opening[id];
+    }
+    for (const v of P.LIFTS) {
+      if (Math.abs(v.x0 - x) > 4000 || Math.abs(v.y0 - y) > 4000) continue;
+      const st = this.lift[v.id];
+      const on = v.x0 < x && x < v.x1 && v.y0 < y && y < v.y1 && st.z - 20 <= z && z < st.z + 100;
+      if (on && !st.ride) { st.ride = true; st.wait = .7; st.goal = st.z < (v.lo + v.hi) / 2 ? v.hi : v.lo; }
+      else if (!on) { st.ride = false; st.goal = Math.abs(z + 12 - v.lo) < Math.abs(z + 12 - v.hi) ? v.lo : v.hi; }
+      if (st.wait > 0) st.wait -= dt;
+      else if (st.z !== st.goal) st.z = st.goal > st.z ? Math.min(st.z + 160 * dt, st.goal) : Math.max(st.z - 160 * dt, st.goal);
+      out.push(['move', v.id, v.p[0], v.p[1], v.p[2] + st.z - v.lo, 0]);
     }
     for (const c of P.CRUSH) {
       if (Math.abs(c.x0 - x) > 4000 || Math.abs(c.y0 - y) > 4000) continue;
