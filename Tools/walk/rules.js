@@ -16,6 +16,8 @@ export class Night {
     this.dolls = {};
     for (const d of this.cfg.dolls) this.dolls[d] = {step: 0, timer: this.wait() + 5, here: false, t: 0};
     this.sent = {}; this.chatIn = 6; this.visits = 0;
+    this.pollIn = this.cfg.polls ? this.rng.uniform(...this.cfg.polls) : null;
+    this.voting = 0; this.blind = 0; this.rush = 0; this.votes = [];
   }
   wait() { const [lo, hi] = this.cfg.every; return this.rng.uniform(lo, hi) * (this.power <= 0 ? .6 : 1); }
   place(doll, step = null) {
@@ -35,7 +37,25 @@ export class Night {
       this.power -= dt * (monitor ? .55 : .1);
       if (this.power <= 0) { this.power = 0; out.push(['flash', ...T.dark]); }
     }
-    monitor = monitor && this.power > 0;
+    if (this.blind > 0) { this.blind -= dt; if (this.blind <= 0) out.push(['signal', true]); }
+    this.rush = Math.max(0, this.rush - dt);
+    if (this.voting > 0) {
+      this.voting -= dt;
+      if (this.voting <= 0) {
+        const kind = this.crowd >= K.LOVED ? 'gift' : this.rng.choice(['blind', 'rush', 'drain']);
+        this.votes.push(kind);
+        this.pollIn = this.rng.uniform(...this.cfg.polls);
+        if (kind === 'blind') { this.blind = K.SPELL; out.push(['signal', false]); }
+        else if (kind === 'rush') this.rush = K.SPELL;
+        else if (kind === 'drain') this.power = this.power > 0 ? Math.max(1, this.power - 12) : 0;
+        else { this.power = Math.min(100, this.power + 15); this.crowd -= 35; }
+        out.push(['poll', '', '', false], ['flash', ...T[kind]]);
+      }
+    } else if (this.pollIn != null && hour < 5) {
+      this.pollIn -= dt;
+      if (this.pollIn <= 0) { this.voting = K.VOTE; out.push(['poll', ...T.poll, true]); this.say(out, 'poll'); }
+    }
+    monitor = monitor && this.power > 0 && this.blind <= 0;
     const watched = monitor && cam >= 0 && cam < this.D.cams.length ? this.D.cams[cam][0] : '';
     let busy = Object.values(this.dolls).some((s) => s.here);
     const doing = {still: !moved, hide, eyes};
@@ -52,7 +72,7 @@ export class Night {
         continue;
       }
       if (this.place(d)[0] === watched) continue;
-      s.timer -= dt;
+      s.timer -= dt * (this.rush > 0 ? 2 : 1);
       if (s.timer > 0) continue;
       if (s.step === 2 && busy) { s.timer = 2; continue; }
       s.step += 1;
@@ -112,7 +132,9 @@ export class Game {
     this.have = new Set(); this.done = new Set(); this.opening = {}; this.far = -1;
     this.chase = {}; for (const c of this.P.CHASES) this.chase[c.id] = {on: false, s: 0, wait: 0};
     this.hud = null; this.over = false; this.armed = false; this.deaths = 0;
+    this.seen = null; this.said = 0; this.talk = 5;
   }
+  say(out, kind) { this.said += 1; const c = this.D.gameChat[kind]; out.push(['chat', ...c[this.said % c.length]]); }
   room(x, y, z) {
     const inside = (r) => r[1] <= x && x < r[3] && r[2] <= y && y < r[4] && r[5] <= z && z < r[6];
     if (this.last && inside(this.last)) return this.last[0];
@@ -204,12 +226,17 @@ export class Game {
     if (dead && !this.god) {
       this.deaths += 1;
       out.push(['tp', ...this.cp], ['flash', ...P.TEXT[dead]]);
+      this.say(out, 'dead');
       this.at = null;
       for (const c of P.CHASES) {
         const st = this.chase[c.id];
         if (st.on) { st.s = Math.max(this.along(c.id, this.cp[0], this.cp[1]) - 1500, 0); st.wait = 2.5; }
       }
     }
+    this.talk -= dt;
+    if (this.talk <= 0) { this.talk = 7 + this.said % 5; this.say(out, rm.startsWith('Esc') ? 'run' : 'idle'); }
+    const seen = 4100 + 370 * this.deaths + 510 * this.done.size + 9 * (Math.trunc(t) % 7);
+    if (seen !== this.seen) { this.seen = seen; out.push(['viewers', seen]); }
     const hud = this.mission(rm);
     if (!this.hud || hud[0] !== this.hud[0]) { this.hud = hud; out.push(['hud', ...hud]); }
     return out;
@@ -221,6 +248,7 @@ export class Game {
     if (it.keep) out.push(['move', it.id, it.p[0], it.p[1], it.p[2] - 30, 0]); else out.push(['gone', it.id]);
     if (got < this.need[m]) { out.push(['flash', got + ' / ' + this.need[m], got + ' من ' + this.need[m]]); return; }
     this.done.add(m);
+    this.say(out, 'task');
     if (m in P.LOCKS) { this.opening[P.LOCKS[m].id] = 0; out.push(['flash', ...P.TEXT.open]); }
     if (m === P.MISSIONS[P.MISSIONS.length - 1].id) this.armed = true;
   }

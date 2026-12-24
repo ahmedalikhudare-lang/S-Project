@@ -7,30 +7,41 @@ Each frame the engine says what the player is doing; step() answers with what to
   ["hud", english, arabic]          the line that stays           ["flash", english, arabic]
   ["scare", name, x, y, z, yaw, english, arabic]                  the night is lost
   ["win"]                           it is 6 AM
+  ["poll", english, arabic, open]   the viewers are voting        ["signal", on]   the cameras went off / came back
 
 The three rules. The father comes to the door on the left: do not move. The mother comes to the
 window above the screens: hide from the camera. The child comes from the bathroom on the right:
 close your eyes. Hiding or shutting your eyes with nobody there loses viewers, and at zero
-viewers the site cuts the stream."""
+viewers the site cuts the stream.
+
+From night 2 the viewers vote on what happens to you: cameras off, dolls that hurry, or less
+power. Keep many of them watching and they vote you a gift instead."""
 import time
 
 SIDE = {"Father": "left", "Mother": "up", "Child": "right"}
 RULE = {"Father": "still", "Mother": "hide", "Child": "eyes"}
 HOUR = 45.0     # seconds of play for one hour of the night
-NIGHTS = {1: dict(dolls=("Father", "Child"), every=(12, 18), grace=6.0, hint=True),
-          2: dict(dolls=("Father", "Mother", "Child"), every=(10, 15), grace=5.0, hint=True),
-          3: dict(dolls=("Father", "Mother", "Child"), every=(8, 12), grace=4.2, hint=False),
-          4: dict(dolls=("Father", "Mother", "Child"), every=(6, 9.5), grace=3.5, hint=False)}
+NIGHTS = {1: dict(dolls=("Father", "Child"), every=(12, 18), grace=6.0, hint=True, polls=None),
+          2: dict(dolls=("Father", "Mother", "Child"), every=(10, 15), grace=5.0, hint=True, polls=(55, 75)),
+          3: dict(dolls=("Father", "Mother", "Child"), every=(8, 12), grace=4.2, hint=False, polls=(45, 60)),
+          4: dict(dolls=("Father", "Mother", "Child"), every=(6, 9.5), grace=3.5, hint=False, polls=(35, 50))}
+VOTE = 8.0      # seconds a poll stays open
+SPELL = 20.0    # seconds the cameras stay off, or the dolls hurry
+LOVED = 75      # with this much of the crowd watching, they vote a gift
 HOLD = 4.0      # how long the rule must be kept once the grace is over
 TEXT = {"Father": ("LEFT. DO NOT MOVE.", "يسار. اثبت ولا تتحرك."), "Mother": ("ABOVE. HIDE FROM THE CAMERA.", "فوق. اختبي من الكاميرا."),
         "Child": ("RIGHT. CLOSE YOUR EYES.", "يمين. غمّض عيونك."),
         "left": ("LEFT", "يسار"), "up": ("ABOVE", "فوق"), "right": ("RIGHT", "يمين"),
         "gone": ("IT LEFT", "راح"), "dark": ("POWER OUT", "طفت الكهرب"), "cut": ("THE SITE CUT YOUR STREAM", "الموقع قطع بثك"),
+        "poll": ("POLL: WHAT DO WE DO TO HIM?", "تصويت: وش نسوي فيه؟"), "blind": ("VOTED: CAMERAS OFF", "صوّتوا: طفّوا كاميراته"),
+        "rush": ("VOTED: LET THEM RUN", "صوّتوا: خلّوهم يركضون"), "drain": ("VOTED: CUT HIS POWER", "صوّتوا: اقطعوا كهربه"),
+        "gift": ("VOTED: A GIFT. POWER +15", "صوّتوا: هدية. كهرب +15"),
         "caught": ("IT GOT YOU", "مسكك"), "win": ("6 AM", "الساعة 6 الصبح"), "bored": ("VIEWERS ARE LEAVING", "المشاهدين يطلعون")}
 CHAT = {"move": [("it moved", "تحرك"), ("did you see that", "شفتوه؟"), ("check the cameras", "شيّك الكاميرات"), ("closer", "قرّب")],
         "here": [("behind you", "وراك"), ("dont breathe", "لا تتنفس"), ("this is it", "الحين"), ("do it do it", "سوّها سوّها")],
         "gone": [("boring", "ممل"), ("lucky", "محظوظ"), ("next time", "المرة الجاية"), ("+50 tip", "بقشيش +50")],
         "idle": [("is this live", "هذا مباشر؟"), ("show the stage", "ورّنا المسرح"), ("first", "أول"), ("where is the mother", "وين الأم")],
+        "poll": [("vote vote vote", "صوّتوا صوّتوا"), ("cameras off!!", "طفّوا الكاميرات!!"), ("make them run", "خلّوهم يركضون"), ("be nice to him", "ارحموه")],
         "bored": [("why is he hiding", "ليش متخبي"), ("open your eyes", "افتح عيونك"), ("leaving", "طالع من البث")]}
 NAMES = {"Father": ("THE FATHER", "الأب"), "Mother": ("THE MOTHER", "الأم"), "Child": ("THE CHILD", "الطفل")}
 FACE = (88, 0, 0, 180)     # where the doll that caught you stands: between the chair and the desk
@@ -59,6 +70,8 @@ class Night:
         self.t, self.power, self.crowd, self.needless, self.over = 0.0, 100.0, 50.0, 0.0, ""
         self.dolls = {d: dict(step=0, timer=self.wait() + 5, here=False, t=0.0) for d in self.cfg["dolls"]}
         self.sent, self.chat_in, self.visits = {}, 6.0, 0
+        self.poll_in = self.rng.uniform(*self.cfg["polls"]) if self.cfg["polls"] else None
+        self.voting, self.blind, self.rush, self.votes = 0.0, 0.0, 0.0, []
 
     def wait(self):
         lo, hi = self.cfg["every"]
@@ -91,7 +104,35 @@ class Night:
             if self.power <= 0:
                 self.power = 0.0
                 out.append(["flash"] + list(TEXT["dark"]))
-        monitor = monitor and self.power > 0
+        # the viewers vote
+        if self.blind > 0:
+            self.blind -= dt
+            if self.blind <= 0:
+                out.append(["signal", True])
+        self.rush = max(0.0, self.rush - dt)
+        if self.voting > 0:
+            self.voting -= dt
+            if self.voting <= 0:
+                kind = "gift" if self.crowd >= LOVED else self.rng.choice(("blind", "rush", "drain"))
+                self.votes.append(kind)
+                self.poll_in = self.rng.uniform(*self.cfg["polls"])
+                if kind == "blind":
+                    self.blind = SPELL
+                    out.append(["signal", False])
+                elif kind == "rush":
+                    self.rush = SPELL
+                elif kind == "drain":
+                    self.power = max(1.0, self.power - 12) if self.power > 0 else 0.0
+                else:       # a gift costs their goodwill: the next vote is theirs again
+                    self.power, self.crowd = min(100.0, self.power + 15), self.crowd - 35
+                out += [["poll", "", "", False], ["flash"] + list(TEXT[kind])]
+        elif self.poll_in is not None and hour < 5:
+            self.poll_in -= dt
+            if self.poll_in <= 0:
+                self.voting = VOTE
+                out.append(["poll"] + list(TEXT["poll"]) + [True])
+                self.say(out, "poll")
+        monitor = monitor and self.power > 0 and self.blind <= 0
         watched = self.L.CAMERAS[cam]["name"] if monitor and 0 <= cam < len(self.L.CAMERAS) else ""
         busy = any(s["here"] for s in self.dolls.values())
         doing = dict(still=not moved, hide=hide, eyes=eyes)
@@ -108,7 +149,7 @@ class Night:
                 continue
             if self.place(d)[0] == watched:
                 continue                    # it does not move while you look at it
-            s["timer"] -= dt
+            s["timer"] -= dt * (2 if self.rush > 0 else 1)
             if s["timer"] > 0:
                 continue
             if s["step"] == 2 and busy:     # one visitor at a time

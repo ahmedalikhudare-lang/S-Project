@@ -4,10 +4,16 @@ Each frame the engine says where the player's feet are; step() answers with what
   ["move", id, x, y, z, yaw]   put a moving thing there        ["gone", id]          it was taken
   ["tp", x, y, z, yaw]         put the player there            ["end"]               the game is won
   ["hud", english, arabic]     the line that stays on screen   ["flash", en, ar]     a line shown for a moment
+  ["viewers", count]           the stream never stopped        ["chat", en, ar]      what the viewers write
 The same file runs inside Unreal (redrooms_play.py) and inside the browser page."""
 import math
 
 STAND, CROUCH = 172, 80
+# night 5 is still a broadcast: the viewers enjoy every death
+CHAT = {"dead": [("LOL", "ههههه"), ("again again", "مرة ثانية"), ("clip that", "قصّوا المقطع"), ("he believed the arrow", "صدّق السهم"), ("+100 tip", "بقشيش +100")],
+        "task": [("he found it", "لقاها"), ("too easy, close a door", "سهلة، سكّروا باب"), ("dont let him out", "لا تخلّونه يطلع")],
+        "run": [("RUN", "اركض"), ("its right behind you", "وراك بالضبط"), ("wrong way wrong way", "غلط غلط"), ("go left. trust me", "رح يسار. صدقني")],
+        "idle": [("where is he going", "وين رايح"), ("is he lost", "ضايع؟"), ("release the mother", "طلّعوا الأم"), ("5 nights and still alive", "5 ليالي ولسا حي")]}
 
 
 class Game:
@@ -33,6 +39,11 @@ class Game:
         self.have, self.done, self.opening, self.far = set(), set(), {}, -1
         self.chase = {c["id"]: dict(on=False, s=0.0, wait=0.0) for c in self.P.CHASES}
         self.hud, self.over, self.armed, self.deaths = None, False, False, 0
+        self.seen, self.said, self.talk = None, 0, 5.0
+
+    def say(self, out, kind):
+        self.said += 1
+        out.append(["chat"] + list(CHAT[kind][self.said % len(CHAT[kind])]))
 
     # ---------------------------------------------------------------- where things are
     def room(self, x, y, z):
@@ -159,11 +170,20 @@ class Game:
         if dead and not self.god:
             self.deaths += 1
             out += [["tp"] + list(self.cp), ["flash"] + list(P.TEXT[dead])]
+            self.say(out, "dead")
             self.at = None
             for c in P.CHASES:
                 st = self.chase[c["id"]]
                 if st["on"]:
                     st.update(s=max(self.along(c["id"], self.cp[0], self.cp[1]) - 1500, 0.0), wait=2.5)
+        self.talk -= dt
+        if self.talk <= 0:
+            self.talk = 7.0 + self.said % 5
+            self.say(out, "run" if rm.startswith("Esc") else "idle")
+        seen = 4100 + 370 * self.deaths + 510 * len(self.done) + 9 * (int(t) % 7)
+        if seen != self.seen:
+            self.seen = seen
+            out.append(["viewers", seen])
         hud = self.mission(rm)
         if hud != self.hud:
             self.hud = hud
@@ -182,6 +202,7 @@ class Game:
             out.append(["flash", "%d / %d" % (got, self.need[m]), "%d من %d" % (got, self.need[m])])
             return
         self.done.add(m)
+        self.say(out, "task")
         if m in P.LOCKS:
             self.opening[P.LOCKS[m]["id"]] = 0.0
             out.append(["flash"] + list(P.TEXT["open"]))

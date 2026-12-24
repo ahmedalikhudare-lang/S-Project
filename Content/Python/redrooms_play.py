@@ -64,9 +64,9 @@ def _night(n):
     """Starts night n: 1 to 4 at the desk, 5 on foot in the factory."""
     S.update(night=n, flash="", hud="", wait=0.0, face=None)
     if n >= 5:
-        S.update(mode="run", game=S["game_mod"].Game(S["L"]), space=False, crouch=False, fast=None, placed=False)
+        S.update(mode="run", game=S["game_mod"].Game(S["L"]), space=False, crouch=False, fast=None, placed=False, seen=0, chat="")
     else:
-        S.update(mode="desk", desk=S["night_mod"].Night(S["L"], n), look="front", mon=False, cam=0, stat=dict(clock="12 AM", power=100, viewers=0), cues=set(), placed=False)
+        S.update(mode="desk", desk=S["night_mod"].Night(S["L"], n), look="front", mon=False, cam=0, stat=dict(clock="12 AM", power=100, viewers=0), cues=set(), placed=False, poll="", signal=True)
 
 
 def _pressed(pc, name):
@@ -118,10 +118,14 @@ def _desk(world, pc, pawn, dt):
             stat[c[0]] = c[1]
         elif c[0] == "cue":
             (S["cues"].add if c[2] else S["cues"].discard)(c[1].upper())
+        elif c[0] == "poll":
+            S["poll"] = c[1] if c[3] else ""
+        elif c[0] == "signal":
+            S["signal"] = c[1]
         elif c[0] == "hud":
             S["hud"] = c[1]
         elif c[0] == "flash":
-            S["flash"], S["until"] = c[1], S["clock"] + 2.0
+            S["flash"], S["until"] = c[1], S["clock"] + 2.5
         elif c[0] == "scare":
             if c[1] in S["dolls"]:
                 _put(S["dolls"][c[1]], c[2], c[3], c[4], c[5])
@@ -137,11 +141,13 @@ def _desk(world, pc, pawn, dt):
         pc.set_view_target_with_blend(target)
     yaw, pitch = LOOK[S["look"]]
     pc.set_control_rotation(unreal.Rotator(roll=0, pitch=-60 if hide else 12 if S["desk"].over == "lost" else pitch, yaw=yaw))
-    sound_only = S["mon"] and S["cam"] == 6
+    sound_only = S["mon"] and (S["cam"] == 6 or not S["signal"])
     fade.set_manual_camera_fade(1.0 if eyes or sound_only else .6 if hide else 0.0, BLACK, False)
     line = "NIGHT %d    %s    POWER %d%%    %s WATCHING" % (S["night"], stat["clock"], stat["power"], format(stat["viewers"], ","))
     if S["mon"]:
-        line += "\nredrooms.onion/live    CAM %d%s    (1-7 change, E closes)" % (S["cam"] + 1, "  AUDIO ONLY" if sound_only else "")
+        line += "\nredrooms.onion/live    CAM %d%s    (1-7 change, E closes)" % (S["cam"] + 1, "  NO SIGNAL" if not S["signal"] else "  AUDIO ONLY" if sound_only else "")
+    if S["poll"]:
+        line += "\n*** " + S["poll"] + " ***"
     if S["cues"]:
         line += "\n>>> SOMETHING IS AT THE DESK: %s <<<" % ", ".join(sorted(S["cues"]))
     _show(world, line + ("\n" + S["hud"] if S["hud"] else ""))
@@ -194,7 +200,11 @@ def _run(world, pc, pawn, dt):
             S["hud"] = c[1]
         elif c[0] == "flash":
             S["flash"], S["until"] = c[1], S["clock"] + 2.5
-    _show(world, "NIGHT 5    " + S["hud"])
+        elif c[0] == "viewers":
+            S["seen"] = c[1]
+        elif c[0] == "chat":
+            S["chat"] = c[1]
+    _show(world, "NIGHT 5    LIVE    %s WATCHING    chat: %s\n%s" % (format(S["seen"], ","), S["chat"], S["hud"]))
 
 
 def _show(world, text):

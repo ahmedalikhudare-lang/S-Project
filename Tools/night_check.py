@@ -62,6 +62,26 @@ check(40 < g.power < 75, "a minute of cameras costs %d%% of the power" % (100 - 
 for _ in range(1500):
     g.step(.1, monitor=True, cam=0)
 check(g.power == 0 and (g.over or any(s["step"] for s in g.dolls.values())), "when the power is gone the cameras stop holding them")
+# the viewers vote from night 2, and a big crowd votes a gift
+votes = {n: play(n, 2, good(1.5))[2].votes for n in N.NIGHTS}
+check(not votes[1] and all(3 <= len(votes[n]) <= 7 for n in (2, 3, 4)), "polls a night: %s" % {n: len(v) for n, v in votes.items()})
+kinds = {k for seed in range(30) for k in play(3, seed, good(1.5))[2].votes}
+check(kinds == {"blind", "rush", "drain", "gift"}, "every kind of vote happens: %s" % sorted(kinds))
+g = N.Night(L, 2, 1)
+g.crowd, g.poll_in, g.power = 90.0, .05, 50.0
+for _ in range(90):
+    g.step(.1)
+check(g.votes == ["gift"] and g.power > 62, "a crowd of 90 votes a gift of power")
+g = N.Night(L, 2, 1)
+g.poll_in = .05
+while not g.votes:
+    g.step(.1)
+g.votes, g.blind = [], N.SPELL
+moved = False
+for _ in range(190):
+    g.step(.1, monitor=True, cam=0)
+    moved = moved or any(s["step"] for s in g.dolls.values())
+check(moved, "with the cameras voted off, watching no longer holds the dolls")
 # only one doll is ever at the desk
 worst = 0
 for seed in range(20):

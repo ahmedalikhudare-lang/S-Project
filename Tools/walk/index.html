@@ -53,6 +53,10 @@ p{margin:0 0 14px;max-width:62ch}
 @keyframes beat{from{opacity:.35}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){.cue{animation:none}}
 @media (max-width:640px){#stat{font-size:15px;gap:8px;white-space:nowrap}#clock{font-size:24px}#url{top:44px;font-size:12px}#cams{top:80px}#chat{bottom:140px}}
+#poll{position:absolute;top:104px;inset-inline:0;margin:auto;width:fit-content;max-width:92%;padding:6px 16px;background:var(--red);font:400 22px/1.3 Lalezar,Tahoma,sans-serif;text-align:center;pointer-events:none}
+#live{position:fixed;bottom:60px;inset-inline-end:12px;width:min(230px,55%);display:flex;flex-direction:column;gap:3px;font-size:14px;pointer-events:none}
+#live span{background:rgba(0,0,0,.62);padding:3px 8px;align-self:flex-start}
+#live b{color:#9fe39f;font-weight:600}#live .top{direction:ltr;font:600 13px/1 ui-monospace,Consolas,monospace;color:#9fe39f}#live .top i{color:#ff4030;font-style:normal}
 #lid{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0;transition:opacity .12s}
 #end{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;text-align:center;background:rgba(10,2,2,.9)}
 #end h2{font:400 clamp(40px,9vw,76px)/1.1 Lalezar,Tahoma,sans-serif;margin:0;color:#fff;text-shadow:0 0 18px var(--red)}
@@ -65,12 +69,14 @@ p{margin:0 0 14px;max-width:62ch}
 <div id="home"><h1>RED ROOMS</h1><p id="about">جاري التحميل…</p><div class="row"><button id="go" disabled>ابدأ الليلة 1</button><button id="run" disabled>الليلة 5: الهروب من المصنع</button></div></div>
 <div id="lid"></div>
 <div id="desk" hidden>
-<div id="site" hidden><div id="url"><span>redrooms.onion/live</span><span id="seen"></span><b>● LIVE</b></div><div id="cams"></div><div id="mute" hidden>CAM 7 · AUDIO ONLY</div><div id="chat" aria-live="off"></div></div>
+<div id="site" hidden><div id="url"><span>redrooms.onion/live</span><span id="seen"></span><b>● LIVE</b></div><div id="cams"></div><div id="mute" hidden></div><div id="chat" aria-live="off"></div></div>
 <div class="cue" id="cue-left" hidden></div><div class="cue" id="cue-up" hidden></div><div class="cue" id="cue-right" hidden></div>
+<div id="poll" hidden></div>
 <div id="stat"><span id="clock">12 AM</span><span id="nite"></span><span id="volt"></span><span id="eyes"></span></div>
 <div id="pad"><button id="b-right">يمين</button><button id="b-up">فوق</button><button id="b-left">يسار</button><button id="b-mon">الشاشة</button><button id="b-hide">اختبي</button><button id="b-eyes">غمّض</button></div>
 </div>
 <div id="end" hidden><h2 id="end-t"></h2><p id="end-p"></p><div class="row"><button id="end-b"></button><button id="end-home" style="background:#2a0d0b">القائمة</button></div></div>
+<div id="live" hidden><span class="top"><i>● LIVE</i> <span id="live-n"></span></span></div>
 <div id="hud" hidden></div><div id="flash" hidden></div><button id="hop" hidden>نط</button>
 <div id="hint" hidden></div><div id="stick" hidden><i></i></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
@@ -221,12 +227,14 @@ function obey(cmds, now) {
     else if (c[0] === 'hud') $('hud').textContent = c[2];
     else if (c[0] === 'flash') { $('flash').textContent = c[2]; $('flash').hidden = false; flashEnd = now + 2200; }
     else if (c[0] === 'end') { won = true; flashEnd = Infinity; }
+    else if (c[0] === 'viewers') $('live-n').textContent = c[1].toLocaleString('en') + ' watching';
+    else if (c[0] === 'chat') chat($('live'), c[2], 3);
   }
 }
 function play(dt, now) { obey(rules.game.step(dt, me.x, me.y, me.z, me.low), now); }
 const rules = {game: new Game(D), desk: null};
 // ---- the desk: nights 1 to 4
-const desk = {n: 1, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, yaw: 0, pitch: 0, z: 120, over: '', scare: 0, cues: {}};
+const desk = {n: 1, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, yaw: 0, pitch: 0, z: 120, over: '', scare: 0, cues: {}, signal: true};
 const LOOK = {front: [0, -4], left: [-90, 0], right: [90, 0], up: [25, 17]};
 const saved = () => { try { return Math.min(5, Math.max(1, +localStorage.getItem('rr-night') || 1)); } catch { return 1; } };
 const save = (n) => { try { localStorage.setItem('rr-night', n); } catch { /* the night is just not remembered */ } };
@@ -243,10 +251,12 @@ function knock(side) {      // a dry knock from the side the doll is on; there i
     }
   } catch { /* no sound on this device */ }
 }
+function chat(box, text, keep) { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = 'anon' + (100 + Math.floor(Math.random() * 900)) + ': '; s.append(b, text); box.append(s); while (box.querySelectorAll('span:not(.top):not(#live-n)').length > keep) box.querySelector('span:not(.top):not(#live-n)').remove(); }
 function doll(name, x, y, z, yaw) { const d = dynOf['DOLL_' + name]; d.g.position.copy(V(x, y, z)); d.g.rotation.y = -(yaw - D.dolls[name]) * Math.PI / 180; }
 function night(n, seed = null) {
   if (n >= 5) { save(5); $('end').hidden = true; jump(RUNS[0]); return; }
-  Object.assign(desk, {n, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, over: '', scare: 0, cues: {}});
+  Object.assign(desk, {n, look: 'front', mon: false, cam: 0, hide: false, eyes: false, moved: false, over: '', scare: 0, cues: {}, signal: true});
+  $('poll').hidden = true;
   rules.desk = new Night(D, n, seed);
   $('end').hidden = true; $('chat').textContent = ''; $('nite').textContent = 'الليلة ' + n; $('flash').hidden = true;
   for (const s of ['left', 'up', 'right']) $('cue-' + s).hidden = true;
@@ -255,7 +265,7 @@ function night(n, seed = null) {
 function paint() {
   for (const k of ['left', 'up', 'right']) $('b-' + k).classList.toggle('on', desk.look === k);
   $('b-mon').classList.toggle('on', desk.mon); $('b-hide').classList.toggle('on', desk.hide); $('b-eyes').classList.toggle('on', desk.eyes);
-  $('site').hidden = !desk.mon; $('mute').hidden = desk.cam !== 6;
+  $('site').hidden = !desk.mon; $('mute').hidden = desk.cam !== 6 && desk.signal; $('mute').textContent = desk.signal ? 'CAM 7 · AUDIO ONLY' : 'NO SIGNAL';
   [...$('cams').children].forEach((b, i) => b.classList.toggle('on', i === desk.cam));
   $('lid').style.opacity = desk.eyes ? 1 : desk.hide ? .55 : 0;
 }
@@ -278,17 +288,19 @@ function deskStep(dt, now) {
     else if (c[0] === 'clock') $('clock').textContent = c[1];
     else if (c[0] === 'power') { $('volt').textContent = 'كهرب ' + c[1] + '%'; if (!c[1]) { desk.mon = false; paint(); } }
     else if (c[0] === 'viewers') { $('eyes').textContent = c[1].toLocaleString('en') + ' مشاهد'; $('seen').textContent = c[1].toLocaleString('en') + ' watching'; }
-    else if (c[0] === 'chat') { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = 'anon' + (100 + Math.floor(Math.random() * 900)) + ': '; s.append(b, c[2]); $('chat').append(s); while ($('chat').children.length > 5) $('chat').firstChild.remove(); }
+    else if (c[0] === 'chat') chat($('chat'), c[2], 5);
+    else if (c[0] === 'poll') { $('poll').hidden = !c[3]; $('poll').textContent = c[2]; if (c[3]) knock('up'); }
+    else if (c[0] === 'signal') { desk.signal = c[1]; paint(); }
     else if (c[0] === 'cue') { $('cue-' + c[1]).hidden = !c[2]; desk.cues[c[1]] = c[2]; if (c[2]) knock(c[1]); }
     else if (c[0] === 'hud') $('hud').textContent = c[2];
     else if (c[0] === 'flash') { $('flash').textContent = c[2]; $('flash').hidden = false; flashEnd = now + 1800; }
     else if (c[0] === 'scare') {
       desk.over = 'lost'; desk.scare = now; desk.mon = desk.hide = desk.eyes = false; desk.look = 'front'; paint(); doll(c[1], c[2], c[3], c[4], c[5]); knock('up');
       for (const s of ['left', 'up', 'right']) $('cue-' + s).hidden = true;
-      $('hud').textContent = ''; $('flash').hidden = true;
+      $('hud').textContent = ''; $('flash').hidden = true; $('poll').hidden = true;
       setTimeout(() => finish(c[7], 'انتهى البث.', 'أعد الليلة ' + desk.n, desk.n), 1700);
     } else if (c[0] === 'win') {
-      desk.over = 'won'; desk.mon = false; paint(); save(desk.n + 1);
+      desk.over = 'won'; desk.mon = false; $('poll').hidden = true; paint(); save(desk.n + 1);
       desk.n < 4 ? finish('الساعة 6 الصبح', 'عدّت الليلة ' + desk.n + '. المشاهدين يبغون زيادة.', 'الليلة ' + (desk.n + 1), desk.n + 1)
         : finish('الموقع سحبك', 'الشاشة طفت. لما فتحت عيونك لقيت نفسك داخل المصنع اللي كنت تراقبه.', 'الليلة 5: اهرب', 5);
     }
@@ -322,7 +334,7 @@ function show(m) {
   scene.fog = over ? null : fog;
   sky.intensity = over ? 2.6 : .42;
   renderer.toneMappingExposure = over ? 1.15 : 1.5;
-  $('home').hidden = !over; $('bar').hidden = over; $('list').hidden = true; $('hint').hidden = over; $('hud').hidden = m !== 'walk' && m !== 'desk'; $('desk').hidden = m !== 'desk'; if (m !== 'desk') $('lid').style.opacity = 0; if (m === 'desk') { $('bar').hidden = true; $('hint').hidden = true; $('hud').textContent = ''; } $('hop').hidden = !(touch && m === 'walk');
+  $('home').hidden = !over; $('bar').hidden = over; $('list').hidden = true; $('hint').hidden = over; $('hud').hidden = m !== 'walk' && m !== 'desk'; $('desk').hidden = m !== 'desk'; $('live').hidden = m !== 'walk'; if (m !== 'desk') $('lid').style.opacity = 0; if (m === 'desk') { $('bar').hidden = true; $('hint').hidden = true; $('hud').textContent = ''; } $('hop').hidden = !(touch && m === 'walk');
   $('hint').textContent = m === 'cam' ? 'كاميرا مراقبة. اختر مكان عشان ترجع تمشي.' : touch ? 'نص الشاشة اليسار للمشي، واليمين للنظر' : 'W A S D للمشي، Shift للجري، Space للنط، والماوس للنظر (اضغط على الشاشة)';
   cam.near = over ? 4 : .12; cam.far = over ? 1200 : 400;
   cam.fov = m === 'cam' ? fixed[7] : over ? 45 : 75;
